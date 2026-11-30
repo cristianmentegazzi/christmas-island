@@ -8,220 +8,255 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;background:#9bbbd8;font-family:Arial;color:white}
-#game{width:100vw;height:100dvh}
-#intro{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:25px;background:linear-gradient(#142b46aa,#142b46ee)}
+#game{position:fixed;inset:0}
+#intro{
+ position:fixed;inset:0;z-index:5;
+ display:flex;flex-direction:column;
+ justify-content:center;align-items:center;
+ text-align:center;padding:25px;
+ background:linear-gradient(#142b46aa,#142b46ee)
+}
 h1{font-size:clamp(38px,9vw,70px);margin:0 0 12px;text-shadow:0 4px 15px #172a48}
 p{line-height:1.6}
-button{border:0;border-radius:14px;padding:15px 24px;font-weight:bold;background:#fff0cc;color:#563b29;font-size:16px}
-#hud{position:fixed;top:15px;width:100%;text-align:center;display:none;text-shadow:0 2px 5px #000;pointer-events:none}
-#controls{position:fixed;bottom:20px;left:15px;display:none;gap:7px}
-#controls button{width:52px;height:52px;padding:0;background:#ffffffbb;font-size:22px;touch-action:none}
-#hint{position:fixed;bottom:20px;right:15px;display:none;background:#142b4688;padding:10px;border-radius:10px;font-size:12px}
-#status{position:fixed;top:55px;left:0;width:100%;text-align:center;font-size:13px;text-shadow:0 2px 5px black}
+button{
+ border:0;border-radius:14px;padding:15px 24px;
+ font-weight:bold;background:#fff0cc;color:#563b29;
+ font-size:16px
+}
+#hud,#status{
+ position:fixed;left:0;width:100%;text-align:center;
+ text-shadow:0 2px 5px #000;pointer-events:none
+}
+#hud{top:15px;display:none}
+#status{top:55px;font-size:13px}
+#controls{
+ position:fixed;bottom:20px;left:15px;
+ display:none;gap:7px;z-index:3
+}
+#controls button{
+ width:53px;height:53px;padding:0;
+ background:#ffffffbb;font-size:22px;touch-action:none
+}
+#hint{
+ position:fixed;bottom:20px;right:15px;
+ display:none;background:#142b4688;
+ padding:10px;border-radius:10px;font-size:12px
+}
 </style>
 </head>
 <body>
+
 <div id="game"></div>
 
 <div id="intro">
-<h1>CHRISTMAS ISLAND</h1>
-<p>Un mondo magico ti aspetta.<br>Entra e scopri la magia del Natale.</p>
-<button id="start">ENTRA NELL'ISOLA ❄️</button>
+ <h1>CHRISTMAS ISLAND</h1>
+ <p>Un mondo magico ti aspetta.<br>
+ Entra e scopri la magia del Natale.</p>
+ <button id="start">ENTRA NELL'ISOLA ❄️</button>
 </div>
 
 <div id="hud">❄️ CHRISTMAS ISLAND</div>
-<div id="status">Caricamento del mondo...</div>
+<div id="status">Preparazione del mondo...</div>
+
 <div id="controls">
-<button data-m="forward">↑</button>
-<button data-m="left">←</button>
-<button data-m="back">↓</button>
-<button data-m="right">→</button>
+ <button data-m="forward">↑</button>
+ <button data-m="left">←</button>
+ <button data-m="back">↓</button>
+ <button data-m="right">→</button>
 </div>
+
 <div id="hint">Trascina per guardarti intorno</div>
 
 <script type="importmap">
 {
  "imports":{
-  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
  }
 }
 </script>
 
 <script type="module">
 import * as THREE from 'three';
-import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x9bbbd8);
-scene.fog=new THREE.Fog(0x9bbbd8,45,110);
+scene.fog=new THREE.Fog(0x9bbbd8,55,120);
 
-const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,200);
-camera.position.set(0,2,11);
-camera.lookAt(0,2,0);
+const camera=new THREE.PerspectiveCamera(
+ 65,innerWidth/innerHeight,.1,200
+);
+camera.position.set(0,6,23);
+camera.lookAt(0,1,0);
 
-const renderer=new THREE.WebGLRenderer({antialias:false});
+const renderer=new THREE.WebGLRenderer({
+ antialias:false,
+ powerPreference:'high-performance'
+});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.shadowMap.enabled=true;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+
 document.querySelector('#game').appendChild(renderer.domElement);
 
-// Illuminazione
-scene.add(new THREE.HemisphereLight(0xdcecff,0x59677b,2.2));
+// ILLUMINAZIONE
+scene.add(new THREE.HemisphereLight(0xdcecff,0x697b89,2.4));
 
-const moon=new THREE.DirectionalLight(0xe4efff,2);
-moon.position.set(-15,25,15);
-scene.add(moon);
+const sun=new THREE.DirectionalLight(0xffe6c6,2.5);
+sun.position.set(-12,20,12);
+sun.castShadow=false;
+scene.add(sun);
 
-const warm=new THREE.PointLight(0xffad59,35,25);
-warm.position.set(0,5,0);
-scene.add(warm);
-
-// Terreno
-const ground=new THREE.Mesh(
- new THREE.CircleGeometry(80,80),
- new THREE.MeshStandardMaterial({color:0xe9f2ff,roughness:1})
-);
-ground.rotation.x=-Math.PI/2;
-ground.position.y=-.1;
-scene.add(ground);
-
-// Sentiero
-const path=new THREE.Mesh(
- new THREE.PlaneGeometry(5,35),
- new THREE.MeshStandardMaterial({color:0xcbd9e8})
-);
-path.rotation.x=-Math.PI/2;
-path.position.set(0,.01,8);
-scene.add(path);
-
-// Abeti
-const green=new THREE.MeshStandardMaterial({color:0x155345});
-const green2=new THREE.MeshStandardMaterial({color:0x246b53});
-const snow=new THREE.MeshStandardMaterial({color:0xf4f8ff});
-const brown=new THREE.MeshStandardMaterial({color:0x69432e});
-
-function makeTree(x,z,s){
- const g=new THREE.Group();
- g.position.set(x,0,z);
- g.scale.setScalar(s);
-
- const trunk=new THREE.Mesh(
-  new THREE.CylinderGeometry(.2,.3,1.2,8),brown
- );
- trunk.position.y=.6;
- g.add(trunk);
-
- for(let i=0;i<4;i++){
-  const cone=new THREE.Mesh(
-   new THREE.ConeGeometry(1.4-i*.2,2.5,8),
-   i%2?green:green2
-  );
-  cone.position.y=1.8+i*1.05;
-  cone.castShadow=true;
-  g.add(cone);
-
-  const cap=new THREE.Mesh(
-   new THREE.ConeGeometry(1.12-i*.2,.2,8),snow
-  );
-  cap.position.y=2.9+i*1.05;
-  g.add(cap);
- }
- scene.add(g);
-}
-
-for(let i=0;i<40;i++){
- const side=i%2===0?-1:1;
- const z=12-Math.floor(i/2)*4;
- makeTree(side*(7+Math.random()*5),z,.9+Math.random()*.7);
-}
-
-// Modello professionale del capanno
+// CARICAMENTO SCENA 3D COMPLETA
 const loader=new GLTFLoader();
 
-const cabinUrl='https://grab3d.com/dl/snowy-cabin/snowy-cabin-light.glb';
+const modelURL=
+'https://cdn.3dassets.dev/assets/19777/v1/model.glb';
 
 loader.load(
- cabinUrl,
- (gltf)=>{
-  const cabin=gltf.scene;
-  cabin.position.set(0,0,-1);
-  cabin.scale.setScalar(1.5);
+ modelURL,
 
-  cabin.traverse(obj=>{
+ (gltf)=>{
+  const world=gltf.scene;
+
+  world.traverse(obj=>{
    if(obj.isMesh){
-    obj.castShadow=true;
+    obj.castShadow=false;
     obj.receiveShadow=true;
+    if(obj.material){
+     obj.material.needsUpdate=true;
+    }
    }
   });
 
-  scene.add(cabin);
-  document.querySelector('#status').textContent='Capanno caricato! Benvenuto a Christmas Island ❄️';
+  scene.add(world);
+
+  document.querySelector('#status').textContent=
+  'Villaggio natalizio caricato! ❄️';
  },
- undefined,
+
+ (progress)=>{
+  if(progress.total){
+   const percent=Math.round(
+    progress.loaded/progress.total*100
+   );
+   document.querySelector('#status').textContent=
+   'Caricamento villaggio: '+percent+'%';
+  }
+ },
+
  (error)=>{
-  console.error(error);
-  document.querySelector('#status').textContent='Non riesco a caricare il modello. Verifichiamo il collegamento.';
+  console.error('Errore caricamento modello:',error);
+  document.querySelector('#status').textContent=
+  'Errore nel caricamento del villaggio. Ricarica la pagina.';
  }
 );
 
-// Neve animata
-const count=1200;
-const positions=new Float32Array(count*3);
-for(let i=0;i<count;i++){
- positions[i*3]=(Math.random()-.5)*100;
- positions[i*3+1]=Math.random()*35;
- positions[i*3+2]=(Math.random()-.5)*100;
+// NEVE ANIMATA
+const snowCount=1300;
+const snowPositions=new Float32Array(snowCount*3);
+
+for(let i=0;i<snowCount;i++){
+ snowPositions[i*3]=(Math.random()-.5)*60;
+ snowPositions[i*3+1]=Math.random()*30;
+ snowPositions[i*3+2]=(Math.random()-.5)*60;
 }
-const snowGeo=new THREE.BufferGeometry();
-snowGeo.setAttribute('position',new THREE.BufferAttribute(positions,3));
-const flakes=new THREE.Points(
- snowGeo,
- new THREE.PointsMaterial({color:0xffffff,size:.16,transparent:true,opacity:.9})
+
+const snowGeometry=new THREE.BufferGeometry();
+snowGeometry.setAttribute(
+ 'position',
+ new THREE.BufferAttribute(snowPositions,3)
 );
-scene.add(flakes);
 
-// Movimento
-let yaw=0,pitch=0,playing=false,drag=false,lastX=0,lastY=0;
+const snowParticles=new THREE.Points(
+ snowGeometry,
+ new THREE.PointsMaterial({
+  color:0xffffff,
+  size:.15,
+  transparent:true,
+  opacity:.9
+ })
+);
+
+scene.add(snowParticles);
+
+// MOVIMENTO
+let playing=false;
+let dragging=false;
+let lastX=0;
+let lastY=0;
+let yaw=0;
+let pitch=-.17;
+
 const keys={};
-const speed=.13;
+const speed=.12;
 
-function move(d){
- const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
- const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
- if(d==='forward')camera.position.addScaledVector(forward,speed);
- if(d==='back')camera.position.addScaledVector(forward,-speed);
- if(d==='left')camera.position.addScaledVector(right,-speed);
- if(d==='right')camera.position.addScaledVector(right,speed);
- camera.position.y=2;
+function move(direction){
+ const forward=new THREE.Vector3(
+  -Math.sin(yaw),0,-Math.cos(yaw)
+ );
+ const right=new THREE.Vector3(
+  Math.cos(yaw),0,-Math.sin(yaw)
+ );
+
+ if(direction==='forward')
+  camera.position.addScaledVector(forward,speed);
+
+ if(direction==='back')
+  camera.position.addScaledVector(forward,-speed);
+
+ if(direction==='left')
+  camera.position.addScaledVector(right,-speed);
+
+ if(direction==='right')
+  camera.position.addScaledVector(right,speed);
 }
 
-document.querySelectorAll('[data-m]').forEach(b=>{
- const d=b.dataset.m;
- b.addEventListener('pointerdown',e=>{e.preventDefault();keys[d]=true});
- b.addEventListener('pointerup',()=>keys[d]=false);
- b.addEventListener('pointerleave',()=>keys[d]=false);
- b.addEventListener('pointercancel',()=>keys[d]=false);
+document.querySelectorAll('[data-m]').forEach(button=>{
+ const direction=button.dataset.m;
+
+ button.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  keys[direction]=true;
+ });
+
+ button.addEventListener('pointerup',()=>keys[direction]=false);
+ button.addEventListener('pointerleave',()=>keys[direction]=false);
+ button.addEventListener('pointercancel',()=>keys[direction]=false);
 });
 
+// VISUALE TOUCH
 renderer.domElement.addEventListener('pointerdown',e=>{
- drag=true;lastX=e.clientX;lastY=e.clientY;
+ dragging=true;
+ lastX=e.clientX;
+ lastY=e.clientY;
 });
-window.addEventListener('pointerup',()=>drag=false);
+
+window.addEventListener('pointerup',()=>dragging=false);
+
 window.addEventListener('pointermove',e=>{
- if(!drag||!playing)return;
+ if(!dragging||!playing)return;
+
  yaw-=(e.clientX-lastX)*.004;
  pitch-=(e.clientY-lastY)*.004;
+
  pitch=Math.max(-1,Math.min(1,pitch));
- lastX=e.clientX;lastY=e.clientY;
+
+ lastX=e.clientX;
+ lastY=e.clientY;
 });
 
+// TASTIERA
 window.addEventListener('keydown',e=>{
  if(e.key==='w'||e.key==='ArrowUp')keys.forward=true;
  if(e.key==='s'||e.key==='ArrowDown')keys.back=true;
  if(e.key==='a'||e.key==='ArrowLeft')keys.left=true;
  if(e.key==='d'||e.key==='ArrowRight')keys.right=true;
 });
+
 window.addEventListener('keyup',e=>{
  if(e.key==='w'||e.key==='ArrowUp')keys.forward=false;
  if(e.key==='s'||e.key==='ArrowDown')keys.back=false;
@@ -229,41 +264,55 @@ window.addEventListener('keyup',e=>{
  if(e.key==='d'||e.key==='ArrowRight')keys.right=false;
 });
 
-document.querySelector('#start').onclick=()=>{
+// ENTRATA NEL GIOCO
+document.querySelector('#start').addEventListener('click',()=>{
  playing=true;
  document.querySelector('#intro').style.display='none';
  document.querySelector('#hud').style.display='block';
  document.querySelector('#controls').style.display='flex';
  document.querySelector('#hint').style.display='block';
-};
+});
 
+// ANIMAZIONE
 function animate(){
  requestAnimationFrame(animate);
 
  if(playing){
-  for(const d in keys)if(keys[d])move(d);
+  for(const direction in keys){
+   if(keys[direction])move(direction);
+  }
+
   camera.rotation.order='YXZ';
   camera.rotation.y=yaw;
   camera.rotation.x=pitch;
  }
 
- const p=flakes.geometry.attributes.position.array;
- for(let i=0;i<count;i++){
+ const p=snowGeometry.attributes.position.array;
+
+ for(let i=0;i<snowCount;i++){
   p[i*3+1]-=.045;
   p[i*3]+=.008;
-  if(p[i*3+1]<0)p[i*3+1]=35;
+
+  if(p[i*3+1]<0){
+   p[i*3+1]=30;
+   p[i*3]=(Math.random()-.5)*60;
+  }
  }
- flakes.geometry.attributes.position.needsUpdate=true;
+
+ snowGeometry.attributes.position.needsUpdate=true;
 
  renderer.render(scene,camera);
 }
+
 animate();
 
+// ADATTAMENTO SCHERMO
 window.addEventListener('resize',()=>{
  camera.aspect=innerWidth/innerHeight;
  camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);
 });
 </script>
+
 </body>
 </html>
