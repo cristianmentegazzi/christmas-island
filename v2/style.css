@@ -1,0 +1,109 @@
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #101b2c;
+  font-family: Arial, sans-serif;
+  color: white;
+  touch-action: none;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background:
+    radial-gradient(ellipse at center, #314c64 0%, #17283e 55%, #091321 100%);
+}
+
+.loading-content {
+  width: 85%;
+  max-width: 430px;
+}
+
+.snowflake {
+  font-size: 55px;
+  color: #d9efff;
+  animation: rotate 8s linear infinite;
+}
+
+h1 {
+  font-size: clamp(32px, 8vw, 55px);
+  letter-spacing: 3px;
+  text-shadow: 0 0 25px #9acfff;
+}
+
+.loading-content p {
+  color: #d5e5f4;
+  font-size: 15px;
+}
+
+.loading-bar {
+  height: 5px;
+  margin: 30px 0 18px;
+  border-radius: 10px;
+  background: #ffffff25;
+  overflow: hidden;
+}
+
+.loading-bar div {
+  height: 100%;
+  width: 35%;
+  background: #b8e4ff;
+  border-radius: 10px;
+  animation: loading 2s ease-in-out infinite alternate;
+}
+
+.loading-content small {
+  color: #9eb9d1;
+  letter-spacing: 3px;
+  font-size: 10px;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+#hud button {
+  pointer-events: auto;
+  border: 1px solid #ffffff55;
+  color: white;
+  background: #182b3d99;
+  backdrop-filter: blur(8px);
+  border-radius: 14px;
+}
+
+@keyframes rotate {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes loading {
+  from { width: 15%; }
+  to { width: 90%; }
+}
