@@ -87,8 +87,8 @@ scene.fog=new THREE.Fog(0x9bbbd8,55,120);
 const camera=new THREE.PerspectiveCamera(
  65,innerWidth/innerHeight,.1,200
 );
-camera.position.set(0,6,23);
-camera.lookAt(0,1,0);
+camera.position.set(0,6,32);
+camera.lookAt(0,3,0);
 
 const renderer=new THREE.WebGLRenderer({
  antialias:false,
@@ -157,7 +157,7 @@ loader.load(modelURL, (gltf) => {
   const center = box.getCenter(new THREE.Vector3());
 
   const maxDimension = Math.max(size.x, size.y, size.z);
-  const scale = 90 / maxDimension;
+  const scale = 70 / maxDimension;
 
   world.scale.setScalar(scale);
   world.position.set(
@@ -190,7 +190,7 @@ const chaletURL =
 loader.load(chaletURL, gltf => {
   const chalet = gltf.scene;
 
-  const chaletScale = 3;
+  const chaletScale = 6;
 
   chalet.scale.setScalar(chaletScale);
   chalet.position.set(12, 0, 0);
