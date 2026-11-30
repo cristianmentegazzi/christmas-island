@@ -103,7 +103,6 @@ renderer.toneMappingExposure=1.15;
 document.querySelector('#game').appendChild(renderer.domElement);
 
 // ILLUMINAZIONE
-// ILLUMINAZIONE
 scene.add(new THREE.HemisphereLight(
   0xe7f3ff,
   0x8493a3,
@@ -143,71 +142,177 @@ const blueLight = new THREE.PointLight(
 blueLight.position.set(25, 20, -20);
 scene.add(blueLight);
 // CARICAMENTO SCENA 3D COMPLETA
-const loader=new GLTFLoader();
 
-const modelURL=
+// CARICAMENTO DEL VILLAGGIO
+const loader = new GLTFLoader();
+
+const modelURL =
 'https://cdn.3dassets.dev/assets/19777/v1/model.glb';
 
-loader.load(
- modelURL,
+loader.load(modelURL, (gltf) => {
+  const world = gltf.scene;
 
- (gltf)=>{
+  const box = new THREE.Box3().setFromObject(world);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
 
-const world=gltf.scene;
+  const maxDimension = Math.max(size.x, size.y, size.z);
+  const scale = 90 / maxDimension;
 
-// Calcoliamo le dimensioni originali
-const box = new THREE.Box3().setFromObject(world);
-const size = box.getSize(new THREE.Vector3());
-const center = box.getCenter(new THREE.Vector3());
+  world.scale.setScalar(scale);
+  world.position.set(
+    -center.x * scale,
+    -box.min.y * scale,
+    -center.z * scale
+  );
 
-// Ridimensioniamo automaticamente il villaggio
-const targetSize = 78;
-const maxDimension = Math.max(size.x, size.y, size.z);
-const scale = targetSize / maxDimension;
+  world.traverse(obj => {
+    if (obj.isMesh) {
+      obj.castShadow = false;
+      obj.receiveShadow = true;
+    }
+  });
 
-world.scale.setScalar(scale);
+  scene.add(world);
 
-// Centriamo il modello nella scena
-world.position.set(
-  -center.x * scale,
-  -box.min.y * scale,
-  -center.z * scale
-);
-
-world.traverse(obj=>{
-  if(obj.isMesh){
-    obj.castShadow=false;
-    obj.receiveShadow=true;
-  }
+  document.querySelector('#status').textContent =
+    'Villaggio natalizio caricato!';
+}, undefined, error => {
+  console.error(error);
+  document.querySelector('#status').textContent =
+    'Errore nel caricamento del villaggio';
 });
 
-scene.add(world);
+// NUOVO CHALET PRINCIPALE
+const chaletURL =
+'https://cdn.3dassets.dev/assets/19682/v1/model.glb';
 
-// Posizioniamo la visuale rispetto al villaggio
-camera.position.set(0, 7, 45);
-camera.lookAt(0, 3, 0);
+loader.load(chaletURL, gltf => {
+  const chalet = gltf.scene;
 
+  const chaletScale = 3;
 
-  document.querySelector('#status').textContent=
-  'Villaggio natalizio caricato! ❄️';
- },
+  chalet.scale.setScalar(chaletScale);
+  chalet.position.set(12, 0, 0);
 
- (progress)=>{
-  if(progress.total){
-   const percent=Math.round(
-    progress.loaded/progress.total*100
-   );
-   document.querySelector('#status').textContent=
-   'Caricamento villaggio: '+percent+'%';
+  chalet.traverse(obj => {
+    if (obj.isMesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+
+      // Materiali luminosi per eventuali vetri
+      const materials = Array.isArray(obj.material)
+        ? obj.material
+        : [obj.material];
+
+      materials.forEach(material => {
+        if (/window|glass|lamp|light/i.test(
+          obj.name + ' ' + material.name
+        )) {
+          material.emissive = new THREE.Color(0xffa34a);
+          material.emissiveIntensity = 1.8;
+          material.needsUpdate = true;
+        }
+      });
+    }
+  });
+
+  scene.add(chalet);
+
+  // LUCI CALDE ALLE FINESTRE
+  const windowPositions = [
+    [-1.15, 2.0, 1.75],
+    [1.15, 2.0, 1.75]
+  ];
+
+  windowPositions.forEach(pos => {
+    const light = new THREE.PointLight(
+      0xffa64d,
+      35,
+      24,
+      2
+    );
+
+    light.position.set(
+      12 + pos[0] * chaletScale,
+      pos[1] * chaletScale,
+      pos[2] * chaletScale
+    );
+
+    scene.add(light);
+  });
+
+  // LUCI AMBIENTALI INTORNO ALLO CHALET
+  const outsideLights = [
+    [-5, 3, 5],
+    [5, 3, 5],
+    [-5, 3, -5],
+    [5, 3, -5]
+  ];
+
+  outsideLights.forEach(pos => {
+    const light = new THREE.PointLight(
+      0xffbd70,
+      22,
+      16
+    );
+
+    light.position.set(
+      12 + pos[0] * chaletScale / 2,
+      pos[1] * chaletScale,
+      pos[2] * chaletScale / 2
+    );
+
+    scene.add(light);
+  });
+
+  // LAMPIONI DECORATIVI
+  function makeLantern(x, z) {
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(.09, .13, 2.8, 8),
+      new THREE.MeshStandardMaterial({ color: 0x49372b })
+    );
+
+    pole.position.set(x, 1.4, z);
+    scene.add(pole);
+
+    const bulb = new THREE.Mesh(
+      new THREE.SphereGeometry(.22, 12, 12),
+      new THREE.MeshStandardMaterial({
+        color: 0xffd18a,
+        emissive: 0xffa43a,
+        emissiveIntensity: 2.5
+      })
+    );
+
+    bulb.position.set(x, 2.95, z);
+    scene.add(bulb);
+
+    const light = new THREE.PointLight(
+      0xffb45c,
+      28,
+      17,
+      2
+    );
+
+    light.position.set(x, 2.95, z);
+    scene.add(light);
   }
- },
 
- (error)=>{
-  console.error('Errore caricamento modello:',error);
-  document.querySelector('#status').textContent=
-  'Errore nel caricamento del villaggio. Ricarica la pagina.';
- }
-);
+  makeLantern(5, 8);
+  makeLantern(19, 8);
+  makeLantern(5, -8);
+  makeLantern(19, -8);
+
+  document.querySelector('#status').textContent =
+    'Chalet natalizio caricato! ✨';
+
+}, undefined, error => {
+  console.error('Errore chalet:', error);
+  document.querySelector('#status').textContent =
+    'Errore nel caricamento dello chalet';
+});
+
 
 // NEVE ANIMATA
 const snowCount=1300;
