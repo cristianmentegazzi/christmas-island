@@ -120,19 +120,41 @@ loader.load(
  modelURL,
 
  (gltf)=>{
-  const world=gltf.scene;
 
-  world.traverse(obj=>{
-   if(obj.isMesh){
+const world=gltf.scene;
+
+// Calcoliamo le dimensioni originali
+const box = new THREE.Box3().setFromObject(world);
+const size = box.getSize(new THREE.Vector3());
+const center = box.getCenter(new THREE.Vector3());
+
+// Ridimensioniamo automaticamente il villaggio
+const targetSize = 55;
+const maxDimension = Math.max(size.x, size.y, size.z);
+const scale = targetSize / maxDimension;
+
+world.scale.setScalar(scale);
+
+// Centriamo il modello nella scena
+world.position.set(
+  -center.x * scale,
+  -box.min.y * scale,
+  -center.z * scale
+);
+
+world.traverse(obj=>{
+  if(obj.isMesh){
     obj.castShadow=false;
     obj.receiveShadow=true;
-    if(obj.material){
-     obj.material.needsUpdate=true;
-    }
-   }
-  });
+  }
+});
 
-  scene.add(world);
+scene.add(world);
+
+// Posizioniamo la visuale rispetto al villaggio
+camera.position.set(0, 7, 45);
+camera.lookAt(0, 3, 0);
+
 
   document.querySelector('#status').textContent=
   'Villaggio natalizio caricato! ❄️';
