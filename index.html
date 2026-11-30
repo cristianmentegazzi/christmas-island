@@ -2,367 +2,268 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Christmas Island 🎄</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      overflow: hidden;
-      background: #101c35;
-      font-family: Arial, sans-serif;
-      color: white;
-    }
-    #game { width: 100vw; height: 100vh; display: block; }
-    #intro {
-      position: fixed;
-      inset: 0;
-      z-index: 5;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      text-align: center;
-      padding: 25px;
-      background: linear-gradient(#101c35bb, #101c35ee);
-    }
-    h1 { font-size: clamp(36px, 8vw, 65px); margin: 0 0 12px; }
-    #intro p { max-width: 430px; line-height: 1.6; color: #dceaff; }
-    button {
-      border: 0;
-      border-radius: 12px;
-      padding: 15px 25px;
-      margin-top: 15px;
-      background: #e7f4ff;
-      color: #17314f;
-      font-size: 16px;
-      font-weight: bold;
-      cursor: pointer;
-    }
-    #hud {
-      display: none;
-      position: fixed;
-      top: 18px;
-      left: 0;
-      right: 0;
-      text-align: center;
-      pointer-events: none;
-      text-shadow: 0 2px 5px #000;
-    }
-    #controls {
-      display: none;
-      position: fixed;
-      bottom: 25px;
-      left: 20px;
-      gap: 10px;
-      z-index: 3;
-    }
-    #controls button {
-      margin: 0;
-      width: 58px;
-      height: 58px;
-      padding: 0;
-      background: #ffffff99;
-      font-size: 23px;
-      touch-action: none;
-    }
-    #look {
-      display: none;
-      position: fixed;
-      right: 20px;
-      bottom: 25px;
-      color: white;
-      background: #0005;
-      padding: 12px;
-      border-radius: 10px;
-      font-size: 12px;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Christmas Island</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#9bbbd8;font-family:Arial;color:white}
+#game{width:100vw;height:100dvh}
+#intro{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:25px;background:linear-gradient(#142b46aa,#142b46ee)}
+h1{font-size:clamp(38px,9vw,70px);margin:0 0 12px;text-shadow:0 4px 15px #172a48}
+p{line-height:1.6}
+button{border:0;border-radius:14px;padding:15px 24px;font-weight:bold;background:#fff0cc;color:#563b29;font-size:16px}
+#hud{position:fixed;top:15px;width:100%;text-align:center;display:none;text-shadow:0 2px 5px #000;pointer-events:none}
+#controls{position:fixed;bottom:20px;left:15px;display:none;gap:7px}
+#controls button{width:52px;height:52px;padding:0;background:#ffffffbb;font-size:22px;touch-action:none}
+#hint{position:fixed;bottom:20px;right:15px;display:none;background:#142b4688;padding:10px;border-radius:10px;font-size:12px}
+#status{position:fixed;top:55px;left:0;width:100%;text-align:center;font-size:13px;text-shadow:0 2px 5px black}
+</style>
 </head>
 <body>
-  <div id="game"></div>
+<div id="game"></div>
 
-  <div id="intro">
-    <h1>CHRISTMAS ISLAND</h1>
-    <p>Un piccolo mondo innevato ti aspetta.<br>
-    Esplora l'isola, scopri i suoi segreti e preparati al Natale.</p>
-    <button id="start">ENTRA NELL'ISOLA ❄️</button>
-  </div>
+<div id="intro">
+<h1>CHRISTMAS ISLAND</h1>
+<p>Un mondo magico ti aspetta.<br>Entra e scopri la magia del Natale.</p>
+<button id="start">ENTRA NELL'ISOLA ❄️</button>
+</div>
 
-  <div id="hud">❄️ CHRISTMAS ISLAND — Esplora il mondo</div>
-  <div id="controls">
-    <button data-move="forward">↑</button>
-    <button data-move="left">←</button>
-    <button data-move="back">↓</button>
-    <button data-move="right">→</button>
-  </div>
-  <div id="look">Trascina sullo schermo per guardarti intorno</div>
+<div id="hud">❄️ CHRISTMAS ISLAND</div>
+<div id="status">Caricamento del mondo...</div>
+<div id="controls">
+<button data-m="forward">↑</button>
+<button data-m="left">←</button>
+<button data-m="back">↓</button>
+<button data-m="right">→</button>
+</div>
+<div id="hint">Trascina per guardarti intorno</div>
 
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
-      }
-    }
-  </script>
+<script type="importmap">
+{
+ "imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+ }
+}
+</script>
 
-  <script type="module">
-    import * as THREE from 'three';
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x9bbbd8);
-    scene.fog = new THREE.Fog(0x9bbbd8, 35, 115);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9bbbd8);
+scene.fog=new THREE.Fog(0x9bbbd8,45,110);
 
-    const camera = new THREE.PerspectiveCamera(
-      75, window.innerWidth / window.innerHeight, 0.1, 200
-    );
-    camera.position.set(0, 1.7, 12);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,200);
+camera.position.set(0,2,11);
+camera.lookAt(0,2,0);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: false });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    document.getElementById('game').appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:false});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.shadowMap.enabled=true;
+document.querySelector('#game').appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight(0xdcecff, 0x52617a, 2));
+// Illuminazione
+scene.add(new THREE.HemisphereLight(0xdcecff,0x59677b,2.2));
 
-    const moonLight = new THREE.DirectionalLight(0xffe6c2, 2);
-    moonLight.position.set(-15, 25, 15);
-    moonLight.castShadow = true;
-    scene.add(moonLight);
+const moon=new THREE.DirectionalLight(0xe4efff,2);
+moon.position.set(-15,25,15);
+scene.add(moon);
 
-    // Terreno innevato
-    const ground = new THREE.Mesh(
-      new THREE.CircleGeometry(75, 80),
-      new THREE.MeshStandardMaterial({ color: 0xe7f1fa, roughness: 1 })
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.1;
-    ground.receiveShadow = true;
-    scene.add(ground);
+const warm=new THREE.PointLight(0xffad59,35,25);
+warm.position.set(0,5,0);
+scene.add(warm);
 
-    // Capanno centrale
-    const cabin = new THREE.Group();
-    cabin.position.set(0, 0, -8);
-    scene.add(cabin);
+// Terreno
+const ground=new THREE.Mesh(
+ new THREE.CircleGeometry(80,80),
+ new THREE.MeshStandardMaterial({color:0xe9f2ff,roughness:1})
+);
+ground.rotation.x=-Math.PI/2;
+ground.position.y=-.1;
+scene.add(ground);
 
-    const wood = new THREE.MeshStandardMaterial({ color: 0x70442f });
-    const darkWood = new THREE.MeshStandardMaterial({ color: 0x402b27 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x35485d });
-    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff });
+// Sentiero
+const path=new THREE.Mesh(
+ new THREE.PlaneGeometry(5,35),
+ new THREE.MeshStandardMaterial({color:0xcbd9e8})
+);
+path.rotation.x=-Math.PI/2;
+path.position.set(0,.01,8);
+scene.add(path);
 
-    const walls = new THREE.Mesh(
-      new THREE.BoxGeometry(8, 4, 6), wood
-    );
-    walls.position.y = 2;
-    walls.castShadow = true;
-    cabin.add(walls);
+// Abeti
+const green=new THREE.MeshStandardMaterial({color:0x155345});
+const green2=new THREE.MeshStandardMaterial({color:0x246b53});
+const snow=new THREE.MeshStandardMaterial({color:0xf4f8ff});
+const brown=new THREE.MeshStandardMaterial({color:0x69432e});
 
-    const roof = new THREE.Mesh(
-      new THREE.ConeGeometry(6.1, 3.5, 4), roofMat
-    );
-    roof.position.y = 5.4;
-    roof.rotation.y = Math.PI / 4;
-    roof.castShadow = true;
-    cabin.add(roof);
+function makeTree(x,z,s){
+ const g=new THREE.Group();
+ g.position.set(x,0,z);
+ g.scale.setScalar(s);
 
-    const snowRoof = new THREE.Mesh(
-      new THREE.ConeGeometry(6.2, 3.55, 4),
-      snowMat
-    );
-    snowRoof.position.y = 5.48;
-    snowRoof.rotation.y = Math.PI / 4;
-    cabin.add(snowRoof);
+ const trunk=new THREE.Mesh(
+  new THREE.CylinderGeometry(.2,.3,1.2,8),brown
+ );
+ trunk.position.y=.6;
+ g.add(trunk);
 
-    const door = new THREE.Mesh(
-      new THREE.BoxGeometry(1.3, 2.5, 0.15), darkWood
-    );
-    door.position.set(0, 1.25, 3.08);
-    cabin.add(door);
+ for(let i=0;i<4;i++){
+  const cone=new THREE.Mesh(
+   new THREE.ConeGeometry(1.4-i*.2,2.5,8),
+   i%2?green:green2
+  );
+  cone.position.y=1.8+i*1.05;
+  cone.castShadow=true;
+  g.add(cone);
 
-    // Finestre illuminate
-    const windowMat = new THREE.MeshStandardMaterial({
-      color: 0xffc56b,
-      emissive: 0xff8a26,
-      emissiveIntensity: 1.4
-    });
+  const cap=new THREE.Mesh(
+   new THREE.ConeGeometry(1.12-i*.2,.2,8),snow
+  );
+  cap.position.y=2.9+i*1.05;
+  g.add(cap);
+ }
+ scene.add(g);
+}
 
-    for (const x of [-2.5, 2.5]) {
-      const windowMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(1.3, 1.2, 0.12), windowMat
-      );
-      windowMesh.position.set(x, 2.4, 3.08);
-      cabin.add(windowMesh);
-    }
+for(let i=0;i<40;i++){
+ const side=i%2===0?-1:1;
+ const z=12-Math.floor(i/2)*4;
+ makeTree(side*(7+Math.random()*5),z,.9+Math.random()*.7);
+}
 
-    // Abeti
-    function makeTree(x, z, scale = 1) {
-      const tree = new THREE.Group();
-      tree.position.set(x, 0, z);
-      tree.scale.setScalar(scale);
+// Modello professionale del capanno
+const loader=new GLTFLoader();
 
-      const trunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.25, 0.35, 1.5, 8),
-        darkWood
-      );
-      trunk.position.y = 0.75;
-      tree.add(trunk);
+const cabinUrl='https://grab3d.com/dl/snowy-cabin/snowy-cabin-light.glb';
 
-      for (let i = 0; i < 3; i++) {
-        const leaves = new THREE.Mesh(
-          new THREE.ConeGeometry(1.5 - i * 0.25, 2.5, 8),
-          new THREE.MeshStandardMaterial({ color: 0x174c43 })
-        );
-        leaves.position.y = 2 + i * 1.2;
-        leaves.castShadow = true;
-        tree.add(leaves);
-      }
+loader.load(
+ cabinUrl,
+ (gltf)=>{
+  const cabin=gltf.scene;
+  cabin.position.set(0,0,-1);
+  cabin.scale.setScalar(1.5);
 
-      scene.add(tree);
-    }
+  cabin.traverse(obj=>{
+   if(obj.isMesh){
+    obj.castShadow=true;
+    obj.receiveShadow=true;
+   }
+  });
 
-    for (let i = 0; i < 65; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const radius = 16 + Math.random() * 43;
-      const x = Math.cos(angle) * radius;
-      const z = Math.sin(angle) * radius;
-      makeTree(x, z, 0.8 + Math.random() * 0.8);
-    }
+  scene.add(cabin);
+  document.querySelector('#status').textContent='Capanno caricato! Benvenuto a Christmas Island ❄️';
+ },
+ undefined,
+ (error)=>{
+  console.error(error);
+  document.querySelector('#status').textContent='Non riesco a caricare il modello. Verifichiamo il collegamento.';
+ }
+);
 
-    // Neve animata
-    const snowCount = 1800;
-    const snowPositions = new Float32Array(snowCount * 3);
-    for (let i = 0; i < snowCount; i++) {
-      snowPositions[i * 3] = (Math.random() - 0.5) * 100;
-      snowPositions[i * 3 + 1] = Math.random() * 35;
-      snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 100;
-    }
+// Neve animata
+const count=1200;
+const positions=new Float32Array(count*3);
+for(let i=0;i<count;i++){
+ positions[i*3]=(Math.random()-.5)*100;
+ positions[i*3+1]=Math.random()*35;
+ positions[i*3+2]=(Math.random()-.5)*100;
+}
+const snowGeo=new THREE.BufferGeometry();
+snowGeo.setAttribute('position',new THREE.BufferAttribute(positions,3));
+const flakes=new THREE.Points(
+ snowGeo,
+ new THREE.PointsMaterial({color:0xffffff,size:.16,transparent:true,opacity:.9})
+);
+scene.add(flakes);
 
-    const snowGeometry = new THREE.BufferGeometry();
-    snowGeometry.setAttribute(
-      'position', new THREE.BufferAttribute(snowPositions, 3)
-    );
+// Movimento
+let yaw=0,pitch=0,playing=false,drag=false,lastX=0,lastY=0;
+const keys={};
+const speed=.13;
 
-    const snow = new THREE.Points(
-      snowGeometry,
-      new THREE.PointsMaterial({
-        color: 0xffffff,
-        size: 0.16,
-        transparent: true,
-        opacity: 0.85
-      })
-    );
-    scene.add(snow);
+function move(d){
+ const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+ const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+ if(d==='forward')camera.position.addScaledVector(forward,speed);
+ if(d==='back')camera.position.addScaledVector(forward,-speed);
+ if(d==='left')camera.position.addScaledVector(right,-speed);
+ if(d==='right')camera.position.addScaledVector(right,speed);
+ camera.position.y=2;
+}
 
-    // Movimento
-    const keys = {};
-    let yaw = 0;
-    let pitch = 0;
-    let dragging = false;
-    let lastX = 0;
-    let lastY = 0;
-    let playing = false;
+document.querySelectorAll('[data-m]').forEach(b=>{
+ const d=b.dataset.m;
+ b.addEventListener('pointerdown',e=>{e.preventDefault();keys[d]=true});
+ b.addEventListener('pointerup',()=>keys[d]=false);
+ b.addEventListener('pointerleave',()=>keys[d]=false);
+ b.addEventListener('pointercancel',()=>keys[d]=false);
+});
 
-    function updateCamera() {
-      camera.rotation.order = 'YXZ';
-      camera.rotation.y = yaw;
-      camera.rotation.x = pitch;
-    }
+renderer.domElement.addEventListener('pointerdown',e=>{
+ drag=true;lastX=e.clientX;lastY=e.clientY;
+});
+window.addEventListener('pointerup',()=>drag=false);
+window.addEventListener('pointermove',e=>{
+ if(!drag||!playing)return;
+ yaw-=(e.clientX-lastX)*.004;
+ pitch-=(e.clientY-lastY)*.004;
+ pitch=Math.max(-1,Math.min(1,pitch));
+ lastX=e.clientX;lastY=e.clientY;
+});
 
-    function move(direction) {
-      if (!playing) return;
-      const speed = 0.16;
-      const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+window.addEventListener('keydown',e=>{
+ if(e.key==='w'||e.key==='ArrowUp')keys.forward=true;
+ if(e.key==='s'||e.key==='ArrowDown')keys.back=true;
+ if(e.key==='a'||e.key==='ArrowLeft')keys.left=true;
+ if(e.key==='d'||e.key==='ArrowRight')keys.right=true;
+});
+window.addEventListener('keyup',e=>{
+ if(e.key==='w'||e.key==='ArrowUp')keys.forward=false;
+ if(e.key==='s'||e.key==='ArrowDown')keys.back=false;
+ if(e.key==='a'||e.key==='ArrowLeft')keys.left=false;
+ if(e.key==='d'||e.key==='ArrowRight')keys.right=false;
+});
 
-      if (direction === 'forward') camera.position.addScaledVector(forward, speed);
-      if (direction === 'back') camera.position.addScaledVector(forward, -speed);
-      if (direction === 'left') camera.position.addScaledVector(right, -speed);
-      if (direction === 'right') camera.position.addScaledVector(right, speed);
-    }
+document.querySelector('#start').onclick=()=>{
+ playing=true;
+ document.querySelector('#intro').style.display='none';
+ document.querySelector('#hud').style.display='block';
+ document.querySelector('#controls').style.display='flex';
+ document.querySelector('#hint').style.display='block';
+};
 
-    document.querySelectorAll('[data-move]').forEach(button => {
-      const direction = button.dataset.move;
-      button.addEventListener('pointerdown', e => {
-        e.preventDefault();
-        keys[direction] = true;
-      });
-      button.addEventListener('pointerup', () => keys[direction] = false);
-      button.addEventListener('pointerleave', () => keys[direction] = false);
-      button.addEventListener('pointercancel', () => keys[direction] = false);
-    });
+function animate(){
+ requestAnimationFrame(animate);
 
-    renderer.domElement.addEventListener('pointerdown', e => {
-      dragging = true;
-      lastX = e.clientX;
-      lastY = e.clientY;
-    });
+ if(playing){
+  for(const d in keys)if(keys[d])move(d);
+  camera.rotation.order='YXZ';
+  camera.rotation.y=yaw;
+  camera.rotation.x=pitch;
+ }
 
-    window.addEventListener('pointerup', () => dragging = false);
+ const p=flakes.geometry.attributes.position.array;
+ for(let i=0;i<count;i++){
+  p[i*3+1]-=.045;
+  p[i*3]+=.008;
+  if(p[i*3+1]<0)p[i*3+1]=35;
+ }
+ flakes.geometry.attributes.position.needsUpdate=true;
 
-    window.addEventListener('pointermove', e => {
-      if (!dragging || !playing) return;
-      yaw -= (e.clientX - lastX) * 0.004;
-      pitch -= (e.clientY - lastY) * 0.004;
-      pitch = Math.max(-1.2, Math.min(1.2, pitch));
-      lastX = e.clientX;
-      lastY = e.clientY;
-      updateCamera();
-    });
+ renderer.render(scene,camera);
+}
+animate();
 
-    window.addEventListener('keydown', e => {
-      if (e.key === 'w' || e.key === 'ArrowUp') keys.forward = true;
-      if (e.key === 's' || e.key === 'ArrowDown') keys.back = true;
-      if (e.key === 'a' || e.key === 'ArrowLeft') keys.left = true;
-      if (e.key === 'd' || e.key === 'ArrowRight') keys.right = true;
-    });
-
-    window.addEventListener('keyup', e => {
-      if (e.key === 'w' || e.key === 'ArrowUp') keys.forward = false;
-      if (e.key === 's' || e.key === 'ArrowDown') keys.back = false;
-      if (e.key === 'a' || e.key === 'ArrowLeft') keys.left = false;
-      if (e.key === 'd' || e.key === 'ArrowRight') keys.right = false;
-    });
-
-    document.getElementById('start').addEventListener('click', () => {
-      playing = true;
-      document.getElementById('intro').style.display = 'none';
-      document.getElementById('hud').style.display = 'block';
-      document.getElementById('controls').style.display = 'flex';
-      document.getElementById('look').style.display = 'block';
-    });
-
-    function animate() {
-      requestAnimationFrame(animate);
-
-      for (const direction in keys) {
-        if (keys[direction]) move(direction);
-      }
-
-      const positions = snow.geometry.attributes.position.array;
-      for (let i = 0; i < snowCount; i++) {
-        positions[i * 3 + 1] -= 0.045;
-        positions[i * 3] += 0.008;
-        if (positions[i * 3 + 1] < 0) {
-          positions[i * 3 + 1] = 35;
-          positions[i * 3] = (Math.random() - 0.5) * 100;
-        }
-      }
-      snow.geometry.attributes.position.needsUpdate = true;
-
-      renderer.render(scene, camera);
-    }
-
-    animate();
-
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-  </script>
+window.addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
 </body>
 </html>
