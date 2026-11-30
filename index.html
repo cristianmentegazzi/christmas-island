@@ -103,13 +103,45 @@ renderer.toneMappingExposure=1.15;
 document.querySelector('#game').appendChild(renderer.domElement);
 
 // ILLUMINAZIONE
-scene.add(new THREE.HemisphereLight(0xdcecff,0x697b89,2.4));
+// ILLUMINAZIONE
+scene.add(new THREE.HemisphereLight(
+  0xe7f3ff,
+  0x8493a3,
+  3.2
+));
 
-const sun=new THREE.DirectionalLight(0xffe6c6,2.5);
-sun.position.set(-12,20,12);
-sun.castShadow=false;
+scene.add(new THREE.AmbientLight(
+  0xffffff,
+  0.7
+));
+
+const sun = new THREE.DirectionalLight(
+  0xffe6c6,
+  3.5
+);
+
+sun.position.set(-20, 35, 20);
 scene.add(sun);
 
+// Luce calda centrale
+const warmLight = new THREE.PointLight(
+  0xffb45c,
+  100,
+  90
+);
+
+warmLight.position.set(0, 15, 0);
+scene.add(warmLight);
+
+// Luce fredda ambientale
+const blueLight = new THREE.PointLight(
+  0x8bcaff,
+  45,
+  100
+);
+
+blueLight.position.set(25, 20, -20);
+scene.add(blueLight);
 // CARICAMENTO SCENA 3D COMPLETA
 const loader=new GLTFLoader();
 
@@ -129,7 +161,7 @@ const size = box.getSize(new THREE.Vector3());
 const center = box.getCenter(new THREE.Vector3());
 
 // Ridimensioniamo automaticamente il villaggio
-const targetSize = 55;
+const targetSize = 78;
 const maxDimension = Math.max(size.x, size.y, size.z);
 const scale = targetSize / maxDimension;
 
@@ -214,7 +246,7 @@ let yaw=0;
 let pitch=-.17;
 
 const keys={};
-const speed=.12;
+const speed=.28;
 
 function move(direction){
  const forward=new THREE.Vector3(
