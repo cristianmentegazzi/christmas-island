@@ -480,6 +480,219 @@ for (const layer of snowLayers) {
   });
 }
 
+
+// =====================================
+// MOVIMENTO IN PRIMA PERSONA
+// =====================================
+
+const movement = {
+  forward: 0,
+  right: 0,
+  speed: 12,
+  sensitivity: 0.004,
+  yaw: camera.rotation.y,
+  pitch: camera.rotation.x
+};
+
+const keys = {};
+
+window.addEventListener('keydown', (event) => {
+  keys[event.code] = true;
+});
+
+window.addEventListener('keyup', (event) => {
+  keys[event.code] = false;
+});
+
+// CONTROLLI TOUCH
+
+const controls = document.createElement('div');
+
+controls.style.cssText = `
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  touch-action: none;
+`;
+
+document.body.appendChild(controls);
+
+// JOYSTICK
+
+const joystick = document.createElement('div');
+
+joystick.style.cssText = `
+  position: absolute;
+  left: 35px;
+  bottom: 45px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.13);
+  border: 2px solid rgba(255,255,255,0.35);
+  pointer-events: auto;
+  touch-action: none;
+`;
+
+controls.appendChild(joystick);
+
+const stick = document.createElement('div');
+
+stick.style.cssText = `
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  left: 34px;
+  top: 34px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.65);
+`;
+
+joystick.appendChild(stick);
+
+let joystickPointer = null;
+
+joystick.addEventListener('pointerdown', (event) => {
+  joystickPointer = event.pointerId;
+  joystick.setPointerCapture(event.pointerId);
+  updateJoystick(event);
+});
+
+joystick.addEventListener('pointermove', (event) => {
+  if (event.pointerId === joystickPointer) {
+    updateJoystick(event);
+  }
+});
+
+function updateJoystick(event) {
+  const rect = joystick.getBoundingClientRect();
+
+  const dx = event.clientX - (rect.left + rect.width / 2);
+  const dy = event.clientY - (rect.top + rect.height / 2);
+
+  const distance = Math.min(Math.sqrt(dx * dx + dy * dy), 38);
+  const angle = Math.atan2(dy, dx);
+
+  const x = Math.cos(angle) * distance;
+  const y = Math.sin(angle) * distance;
+
+  stick.style.transform = `translate(${x}px, ${y}px)`;
+
+  movement.right = x / 38;
+  movement.forward = -y / 38;
+}
+
+function stopJoystick(event) {
+  if (event.pointerId === joystickPointer) {
+    joystickPointer = null;
+    movement.forward = 0;
+    movement.right = 0;
+    stick.style.transform = 'translate(0px, 0px)';
+  }
+}
+
+joystick.addEventListener('pointerup', stopJoystick);
+joystick.addEventListener('pointercancel', stopJoystick);
+
+// ROTAZIONE DELLA VISUALE
+
+let lookPointer = null;
+let previousX = 0;
+let previousY = 0;
+
+renderer.domElement.addEventListener('pointerdown', (event) => {
+  if (event.clientX < window.innerWidth * 0.4) return;
+
+  lookPointer = event.pointerId;
+  previousX = event.clientX;
+  previousY = event.clientY;
+
+  renderer.domElement.setPointerCapture(event.pointerId);
+});
+
+renderer.domElement.addEventListener('pointermove', (event) => {
+  if (event.pointerId !== lookPointer) return;
+
+  const dx = event.clientX - previousX;
+  const dy = event.clientY - previousY;
+
+  previousX = event.clientX;
+  previousY = event.clientY;
+
+  movement.yaw -= dx * movement.sensitivity;
+  movement.pitch -= dy * movement.sensitivity;
+
+  movement.pitch = THREE.MathUtils.clamp(
+    movement.pitch,
+    -1.35,
+    1.35
+  );
+
+  camera.rotation.order = 'YXZ';
+  camera.rotation.y = movement.yaw;
+  camera.rotation.x = movement.pitch;
+});
+
+function stopLooking(event) {
+  if (event.pointerId === lookPointer) {
+    lookPointer = null;
+  }
+}
+
+renderer.domElement.addEventListener('pointerup', stopLooking);
+renderer.domElement.addEventListener('pointercancel', stopLooking);
+
+// AGGIORNAMENTO DEL MOVIMENTO
+
+function updateMovement(delta) {
+  let forward = movement.forward;
+  let right = movement.right;
+
+  if (keys['KeyW'] || keys['ArrowUp']) forward = 1;
+  if (keys['KeyS'] || keys['ArrowDown']) forward = -1;
+  if (keys['KeyA'] || keys['ArrowLeft']) right = -1;
+  if (keys['KeyD'] || keys['ArrowRight']) right = 1;
+
+  const direction = new THREE.Vector3(
+    -Math.sin(movement.yaw),
+    0,
+    -Math.cos(movement.yaw)
+  );
+
+  const side = new THREE.Vector3(
+    Math.cos(movement.yaw),
+    0,
+    -Math.sin(movement.yaw)
+  );
+
+  const velocity = new THREE.Vector3();
+
+  velocity.addScaledVector(direction, forward);
+  velocity.addScaledVector(side, right);
+
+  if (velocity.lengthSq() > 0) {
+    velocity.normalize();
+    camera.position.addScaledVector(
+      velocity,
+      movement.speed * delta
+    );
+  }
+
+  // Mantiene il giocatore sul terreno
+  camera.position.x = THREE.MathUtils.clamp(
+    camera.position.x, -285, 285
+  );
+
+  camera.position.z = THREE.MathUtils.clamp(
+    camera.position.z, -285, 285
+  );
+
+  camera.position.y =
+    terrainHeight(camera.position.x, camera.position.z) + 1.7;
+}
+
+
 // =====================================
 // ANIMAZIONE
 // =====================================
