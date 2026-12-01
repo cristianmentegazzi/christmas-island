@@ -205,6 +205,53 @@ const terrain = new THREE.Mesh(
 
 scene.add(terrain);
 
+
+ // =====================================
+ // WINTER CABIN - MODELLO 3D GLB
+ // =====================================
+
+const cabinLoader = new GLTFLoader();
+
+cabinLoader.load(
+  new URL('../assets/winter-cabin.glb', import.meta.url).href,
+
+  (gltf) => {
+    const cabinModel = gltf.scene;
+
+    // Calcola le dimensioni originali
+    const originalBounds = new THREE.Box3().setFromObject(cabinModel);
+    const originalSize = originalBounds.getSize(new THREE.Vector3());
+
+    // Adatta la larghezza dello chalet a circa 18 metri
+    const targetWidth = 18;
+    const scale = targetWidth / originalSize.x;
+
+    cabinModel.scale.setScalar(scale);
+
+    // Ricalcola le dimensioni dopo il ridimensionamento
+    const bounds = new THREE.Box3().setFromObject(cabinModel);
+    const center = bounds.getCenter(new THREE.Vector3());
+
+    // Posiziona la base sul terreno e centra il modello
+    cabinModel.position.set(
+      -center.x,
+      terrainHeight(0, -42) - bounds.min.y,
+      -42 - center.z
+    );
+
+    scene.add(cabinModel);
+
+    console.log('Winter Cabin caricata correttamente!');
+  },
+
+  undefined,
+
+  (error) => {
+    console.error('Errore caricamento Winter Cabin:', error);
+  }
+);
+
+
 // =====================================
 // FORESTA DI ABETI
 // =====================================
