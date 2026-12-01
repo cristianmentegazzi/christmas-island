@@ -223,6 +223,7 @@ ktx2Loader.detectSupport(renderer);
 const cabinLoader = new GLTFLoader();
 
 cabinLoader.setKTX2Loader(ktx2Loader);
+cabinLoader.setMeshoptDecoder(MeshoptDecoder);
 
 cabinLoader.load(
   new URL('../assets/winter-cabin.glb', import.meta.url).href,
