@@ -1,3 +1,4 @@
+
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
@@ -88,7 +89,38 @@ const peaks = [
   [-210, -85, 125, 60, 13]
 ];
 
-function terrainHeight(x, z) {
+// =====================================
+// TERRENO E PIAZZOLE
+// =====================================
+
+// Le piazzole evitano che gli edifici grandi si trovino
+// su superfici troppo inclinate o irregolari.
+
+const terrainPads = [
+  { x: 0, z: -42, radius: 17, inner: 11 },
+  { x: -34, z: -60, radius: 12, inner: 8 },
+  { x: -18, z: -72, radius: 9, inner: 6 },
+  { x: 8, z: -78, radius: 16, inner: 11 },
+  { x: 38, z: -57, radius: 20, inner: 15 },
+  { x: 34, z: -22, radius: 12, inner: 8 },
+  { x: -42, z: -25, radius: 13, inner: 9 },
+  { x: 0, z: -112, radius: 18, inner: 13 },
+  { x: -26, z: -53, radius: 7, inner: 4.5 },
+  { x: -13, z: -51, radius: 6, inner: 3.5 },
+  { x: -43, z: -67, radius: 7, inner: 4.5 },
+  { x: 18, z: -64, radius: 8, inner: 5 },
+  { x: 21, z: -91, radius: 9, inner: 6 },
+  { x: -49, z: -34, radius: 6, inner: 3.5 },
+  { x: -37, z: -36, radius: 6, inner: 3.5 },
+  { x: 7, z: -62, radius: 8, inner: 5 }
+];
+
+function smoothBlend(a, b, t) {
+  const value = THREE.MathUtils.clamp(t, 0, 1);
+  return a + (b - a) * value * value * (3 - 2 * value);
+}
+
+function rawTerrainHeight(x, z) {
   let height = -1.5;
 
   height += Math.sin(x * 0.035) * 1.2;
@@ -129,6 +161,31 @@ function terrainHeight(x, z) {
   }
 
   return height + mountainHeight;
+}
+
+function terrainHeight(x, z) {
+  const naturalHeight = rawTerrainHeight(x, z);
+  let adjustedHeight = naturalHeight;
+
+  for (const pad of terrainPads) {
+    const distance = Math.hypot(x - pad.x, z - pad.z);
+
+    if (distance >= pad.radius) continue;
+
+    const anchorHeight = rawTerrainHeight(pad.x, pad.z);
+
+    const blend = smoothBlend(
+      anchorHeight,
+      naturalHeight,
+      (distance - pad.inner) / (pad.radius - pad.inner)
+    );
+
+    adjustedHeight = distance <= pad.inner
+      ? anchorHeight
+      : blend;
+  }
+
+  return adjustedHeight;
 }
 
 // =====================================
@@ -423,7 +480,6 @@ interiorBox('InteriorRightWall', 0.3, 8, 14, interiorWall, 9, 4, 0);
 // PORTA INTERNA IN LEGNO
 // =====================================
 
-// Parete frontale con porta centrale vera.
 interiorBox('InteriorFrontLeft', 7.1, 8, 0.3, interiorWall, -5.45, 4, 7);
 interiorBox('InteriorFrontRight', 7.1, 8, 0.3, interiorWall, 5.45, 4, 7);
 interiorBox('InteriorDoorHeader', 3.9, 0.45, 0.38, interiorDarkWood, 0, 6.05, 7);
@@ -432,7 +488,6 @@ interiorBox('InteriorDoorJambLeft', 0.22, 6.0, 0.42, interiorDarkWood, -1.98, 3.
 interiorBox('InteriorDoorJambRight', 0.22, 6.0, 0.42, interiorDarkWood, 1.98, 3.0, 6.88);
 interiorBox('InteriorDoorThreshold', 4.0, 0.16, 0.75, interiorDarkWood, 0, 0.05, 6.88);
 
-// Anta in legno incernierata.
 const doorPivot = new THREE.Group();
 doorPivot.name = 'InteriorWoodenDoorPivot';
 doorPivot.position.set(-1.78, 0.18, 6.78);
@@ -642,34 +697,29 @@ function loadInteriorGLB(folder, file, position, targetHeight, rotationY = 0) {
   );
 }
 
-// =====================================
-// DISPOSIZIONE NATURALE DEGLI OGGETTI
-// =====================================
-
-// Camino e albero sul fondo.
+// CAMINO E ALBERO
 loadInteriorGLB('winter-holiday', 'cosy-holiday-fireplace.glb', [0, 0, -5.55], 3.35);
 loadInteriorGLB('winter-holiday', 'decorated-christmas-tree.glb', [-5.9, 0, -3.7], 4.65);
 
-// Regali vicino all'albero.
+// REGALI
 loadInteriorGLB('vinish-christmas', 'gift-boxes.glb', [-5.0, 0, -0.55], 1.35);
 
-// Piccolo angolo laboratorio e dolci.
+// ANGOLO LABORATORIO E DOLCI
 loadInteriorGLB('winter-holiday', 'toy-workshop-bench.glb', [6.45, 0, -1.65], 2.35, Math.PI / 2);
 loadInteriorGLB('winter-holiday', 'holiday-treats-set.glb', [4.8, 0, 2.0], 1.2);
 
-// Decorazioni raccolte, senza riempire il pavimento.
+// DECORAZIONI
 loadInteriorGLB('winter-holiday', 'low-poly-holiday-decorations.glb', [-3.2, 0, 2.2], 1.35);
 
-// Piccoli oggetti sulle mensole.
+// OGGETTI SULLE MENSOLE
 loadInteriorGLB('vinish-christmas', 'ornaments.glb', [-8.05, 2.48, -0.15], 0.62, Math.PI / 2);
 loadInteriorGLB('vinish-christmas', 'snow-globe.glb', [-8.05, 3.58, -0.45], 0.58, Math.PI / 2);
 loadInteriorGLB('vinish-christmas', 'gingerbread-house.glb', [-8.05, 4.68, 0.45], 0.72, Math.PI / 2);
 
-// Ultimi dettagli natalizi.
+// ALTRI DETTAGLI
 loadInteriorGLB('vinish-christmas', 'stocking.glb', [-2.5, 2.7, -6.78], 0.78);
 loadInteriorGLB('vinish-christmas', 'candy-canes.glb', [5.5, 0, 3.2], 0.85);
 
-// Posizione dell'interno.
 interior.position.set(0, -100, 0);
 scene.add(interior);
 
@@ -804,7 +854,7 @@ cabinLoader.load(
 );
 
 // =====================================
-// AREA NATALIZIA ESTERNA
+// MODELLI ESTERNI DEL VILLAGGIO
 // =====================================
 
 function loadExteriorLandmark(file, x, z, targetFootprint, rotationY = 0) {
@@ -850,14 +900,32 @@ function loadExteriorLandmark(file, x, z, targetFootprint, rotationY = 0) {
   );
 }
 
-// Piccolo villaggio natalizio.
+// AREA MERCATINO E VILLAGGIO
 loadExteriorLandmark('winter-market-stall.glb', -34, -60, 13, 0.15);
 loadExteriorLandmark('hot-cocoa-stand.glb', -18, -72, 10, -0.2);
 loadExteriorLandmark('snowy-town-corner.glb', 8, -78, 17, Math.PI);
 loadExteriorLandmark('low-poly-ice-rink.glb', 38, -57, 22, 0.2);
+
+// ALTRE AREE TEMATICHE
 loadExteriorLandmark('snowball-fort.glb', 34, -22, 13, -0.3);
 loadExteriorLandmark('snowy-igloo-camp.glb', -42, -25, 14, 0.5);
 loadExteriorLandmark('ice-palace-gate.glb', 0, -112, 19, 0);
+
+// =====================================
+// NUOVI ELEMENTI AMBIENTALI
+// =====================================
+
+// Piccoli gruppi di elementi vicino alle strutture,
+// così non sembrano oggetti isolati nel paesaggio.
+
+loadExteriorLandmark('low-poly-reindeer.glb', -26, -53, 4.8, -0.35);
+loadExteriorLandmark('wooden-winter-sled.glb', -13, -51, 3.6, 0.35);
+loadExteriorLandmark('nutcracker-soldier-statue.glb', -43, -67, 4.2, 0);
+loadExteriorLandmark('holiday-sleigh.glb', 18, -64, 5.8, -0.45);
+loadExteriorLandmark('decorated-christmas-tree.glb', 21, -91, 7.0, 0.2);
+loadExteriorLandmark('polar-bear-cub-pet.glb', -49, -34, 2.4, 0.5);
+loadExteriorLandmark('cozy-penguin-pet.glb', -37, -36, 2.1, -0.2);
+loadExteriorLandmark('low-poly-winter-props.glb', 7, -62, 6.5, 0.15);
 
 // =====================================
 // SENTIERI NELLA NEVE
@@ -975,7 +1043,7 @@ for (const points of forestTrails) {
   createSnowTrail(points);
 }
 
-// Percorso principale che accompagna lo chalet verso il villaggio.
+// Percorso principale chalet-villaggio.
 createSnowTrail([
   [0, -25],
   [-5, -34],
@@ -1308,6 +1376,7 @@ chaletButton.style.cssText = `
   font-weight: bold;
   letter-spacing: 1px;
   cursor: pointer;
+  pointer-events: auto;
   touch-action: manipulation;
 `;
 
@@ -1333,34 +1402,13 @@ function setView(yaw, pitch) {
   camera.rotation.x = pitch;
 }
 
-chaletButton.addEventListener('click', () => {
-  if (!insideChalet) {
-    // Salva una posizione esterna sicura davanti all'ingresso.
-    // In questo modo il rientro resta sempre possibile.
-    outsidePosition.copy(exteriorEntrancePoint);
-    outsidePosition.y = terrainHeight(
-      outsidePosition.x,
-      outsidePosition.z
-    ) + 1.7;
-
-    interior.visible = true;
-    insideChalet = true;
-
-    // Si entra al centro della stanza e si guarda verso la porta.
-    camera.position.set(0, -98.3, 0.35);
-    setView(Math.PI, 0);
-
-    doorTargetAngle = -1.25;
-    chaletButton.style.pointerEvents = 'auto';
-chaletButton.style.zIndex = '999999';
-chaletButton.style.touchAction = 'manipulation';
-
+// Un solo listener per mouse e touch.
+// Non viene annidato dentro un altro evento.
 chaletButton.addEventListener('pointerdown', (event) => {
   event.preventDefault();
   event.stopPropagation();
 
   if (!insideChalet) {
-    // ENTRATA
     interior.visible = true;
     insideChalet = true;
 
@@ -1369,9 +1417,7 @@ chaletButton.addEventListener('pointerdown', (event) => {
 
     doorTargetAngle = -1.25;
     chaletButton.textContent = 'ESCI DALLO CHALET';
-
   } else {
-    // USCITA
     interior.visible = false;
     insideChalet = false;
 
@@ -1388,6 +1434,7 @@ chaletButton.addEventListener('pointerdown', (event) => {
 
   resetMovementInput();
 });
+
 // =====================================
 // CONTROLLO DISTANZA DALLE PORTE
 // =====================================
@@ -1396,7 +1443,6 @@ function updateChaletInteraction() {
   let canInteract = false;
 
   if (insideChalet) {
-    // Il tasto appare soltanto davanti alla porta.
     const nearInteriorDoor =
       Math.abs(camera.position.x) < 2.55 &&
       camera.position.z > 4.35;
@@ -1405,7 +1451,6 @@ function updateChaletInteraction() {
 
     chaletButton.textContent = 'ESCI DALLO CHALET';
 
-    // La porta si apre quando il giocatore si avvicina.
     doorTargetAngle = nearInteriorDoor ? -1.25 : 0;
   } else {
     const entranceDistance = Math.hypot(
@@ -1513,7 +1558,6 @@ function animate() {
   const delta = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
 
-  // Aggiornamento neve.
   for (const system of snowSystems) {
     const positions = system.particles.geometry.attributes.position;
 
@@ -1541,7 +1585,6 @@ function animate() {
   updateMovement(delta);
   updateChaletInteraction();
 
-  // Apertura e chiusura graduale della porta.
   doorPivot.rotation.y +=
     (doorTargetAngle - doorPivot.rotation.y) *
     Math.min(1, delta * 7);
