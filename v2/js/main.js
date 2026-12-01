@@ -35,7 +35,7 @@ skyTexture.mapping = THREE.EquirectangularReflectionMapping;
 skyTexture.colorSpace = THREE.SRGBColorSpace;
 
 scene.background = skyTexture;
-scene.backgroundIntensity = 0.65;
+scene.backgroundIntensity = 0.45;
 
 // =====================================
 // RENDERER OTTIMIZZATO
