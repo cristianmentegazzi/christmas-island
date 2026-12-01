@@ -265,53 +265,13 @@ cabinLoader.load(
 );
 
 
-// =====================================
-// FORESTA DI ABETI
-// =====================================
+ // =====================================
+ // FORESTA REALISTICA - SNOWY PINE
+ // =====================================
 
-const treeCount = 650;
-
-const trunkGeometry = new THREE.CylinderGeometry(
-  0.13,
-  0.2,
-  1,
-  5
-);
-
-const trunkMaterial = new THREE.MeshStandardMaterial({
-  color: 0x493326,
-  roughness: 1
-});
-
-const trunkMesh = new THREE.InstancedMesh(
-  trunkGeometry,
-  trunkMaterial,
-  treeCount
-);
-
-const pineGeometry = new THREE.ConeGeometry(1, 2, 7);
-
-const pineMaterials = [
-  new THREE.MeshStandardMaterial({ color: 0x183e32, roughness: 1 }),
-  new THREE.MeshStandardMaterial({ color: 0x20503d, roughness: 1 }),
-  new THREE.MeshStandardMaterial({ color: 0x294e43, roughness: 1 })
-];
-
-const snowMaterials = [
-  new THREE.MeshStandardMaterial({ color: 0xdce9f2, roughness: 1 }),
-  new THREE.MeshStandardMaterial({ color: 0xc9d9e8, roughness: 1 }),
-  new THREE.MeshStandardMaterial({ color: 0xe9f1f7, roughness: 1 })
-];
-
-const pineMeshes = pineMaterials.map(material =>
-  new THREE.InstancedMesh(pineGeometry, material, treeCount * 3)
-);
-
-const snowMeshes = snowMaterials.map(material =>
-  new THREE.InstancedMesh(pineGeometry, material, treeCount * 3)
-);
-
-const dummy = new THREE.Object3D();
+const treeCount = 550;
+const treeInstances = [];
+const treeDummy = new THREE.Object3D();
 
 // Generatore casuale ripetibile
 let seed = 123456;
@@ -321,104 +281,138 @@ function random() {
   return seed / 4294967296;
 }
 
-// POSIZIONI DEGLI ALBERI PER LE COLLISIONI
-const treeColliders = [];
-let placedTrees = 0;
+cabinLoader.load(
+  new URL('../assets/snowy-pine.glb', import.meta.url).href,
 
-for (let i = 0; i < treeCount; i++) {
-  const x = (random() - 0.5) * 260;
-  const z = (random() - 0.5) * 260;
+  (gltf) => {
+    const treeModel = gltf.scene;
+    treeModel.updateMatrixWorld(true);
 
-  const distanceFromCenter = Math.sqrt(x * x + z * z);
-  const groundHeight = terrainHeight(x, z);
+    // Dimensioni originali del modello
+    const originalBounds = new THREE.Box3().setFromObject(treeModel);
+    const originalSize = originalBounds.getSize(new THREE.Vector3());
+    const originalCenter = originalBounds.getCenter(new THREE.Vector3());
 
-  // Lascia libera la zona centrale della vallata
-  if (distanceFromCenter < 28) continue;
-  // Mantiene libera l'area intorno allo chalet
-const distanceFromCabin = Math.sqrt(
-  x * x + Math.pow(z + 42, 2)
+    // Altezza uniforme degli alberi
+    const targetHeight = 8.5;
+    const treeScale = targetHeight / originalSize.y;
+
+    // Prepara le geometrie per l'istanziamento
+    const sourceMeshes = [];
+
+    treeModel.traverse((object) => {
+      if (!object.isMesh) return;
+
+      const geometry = object.geometry.clone();
+
+      geometry.applyMatrix4(object.matrixWorld);
+
+      geometry.translate(
+        -originalCenter.x,
+        -originalBounds.min.y,
+        -originalCenter.z
+      );
+
+      geometry.scale(treeScale, treeScale, treeScale);
+      geometry.computeBoundingBox();
+      geometry.computeBoundingSphere();
+
+      sourceMeshes.push({
+        geometry,
+        material: object.material
+      });
+    });
+
+    // Crea una mesh instanziata per ogni parte del modello
+    for (const source of sourceMeshes) {
+      const instances = new THREE.InstancedMesh(
+        source.geometry,
+        source.material,
+        treeCount
+      );
+
+      instances.castShadow = true;
+      instances.receiveShadow = true;
+
+      treeInstances.push(instances);
+      scene.add(instances);
+    }
+
+    let placedTrees = 0;
+
+    // Distribuzione degli alberi
+    for (let i = 0; i < treeCount; i++) {
+      const x = (random() - 0.5) * 260;
+      const z = (random() - 0.5) * 260;
+
+      const distanceFromCenter = Math.sqrt(x * x + z * z);
+
+      // Libera la zona centrale
+      if (distanceFromCenter < 28) continue;
+
+      // Libera lo spazio intorno allo chalet
+      const distanceFromCabin = Math.sqrt(
+        x * x + Math.pow(z + 42, 2)
+      );
+
+      if (distanceFromCabin < 28) continue;
+
+      const groundHeight = terrainHeight(x, z);
+
+      // Evita le cime più ripide
+      if (groundHeight > 22) continue;
+
+      const sizeVariation = 0.8 + random() * 0.35;
+      const rotation = random() * Math.PI * 2;
+
+      treeDummy.position.set(
+        x,
+        groundHeight,
+        z
+      );
+
+      treeDummy.rotation.set(0, rotation, 0);
+
+      treeDummy.scale.setScalar(
+        sizeVariation
+      );
+
+      treeDummy.updateMatrix();
+
+      for (const instances of treeInstances) {
+        instances.setMatrixAt(
+          placedTrees,
+          treeDummy.matrix
+        );
+      }
+
+      placedTrees++;
+    }
+
+    // Aggiorna il numero effettivo di alberi
+    for (const instances of treeInstances) {
+      instances.count = placedTrees;
+      instances.instanceMatrix.needsUpdate = true;
+      instances.computeBoundingSphere();
+    }
+
+    console.log(
+      'Foresta realistica caricata:',
+      placedTrees,
+      'alberi'
+    );
+  },
+
+  undefined,
+
+  (error) => {
+    console.error(
+      'Errore caricamento foresta:',
+      error
+    );
+  }
 );
 
-if (distanceFromCabin < 28) continue;
-
-  // Evita le cime più ripide
-  if (groundHeight > 22) continue;
-
-  const size = 1.5 + random() * 1.8;
-  const rotation = random() * Math.PI * 2;
-
-  // Tronco
-  dummy.position.set(
-    x,
-    groundHeight + size * 0.45,
-    z
-  );
-
-  dummy.rotation.set(0, rotation, 0);
-  dummy.scale.set(size * 0.12, size * 0.9, size * 0.12);
-  dummy.updateMatrix();
-
-  trunkMesh.setMatrixAt(placedTrees, dummy.matrix);
-
-  // Tre livelli di rami
-  for (let layer = 0; layer < 3; layer++) {
-    const index = placedTrees * 3 + layer;
-
-    const layerScale = [0.85, 0.67, 0.48][layer];
-    const layerHeight = [0.9, 1.55, 2.15][layer] * size;
-
-    dummy.position.set(
-      x,
-      groundHeight + layerHeight,
-      z
-    );
-
-    dummy.rotation.set(0, rotation, 0);
-
-    dummy.scale.set(
-      size * layerScale,
-      size * layerScale,
-      size * layerScale
-    );
-
-    dummy.updateMatrix();
-    pineMeshes[layer].setMatrixAt(index, dummy.matrix);
-
-    // Strato di neve sopra i rami
-    dummy.position.y += size * 0.12;
-    dummy.scale.set(
-      size * layerScale * 0.78,
-      size * layerScale * 0.82,
-      size * layerScale * 0.78
-    );
-
-    dummy.updateMatrix();
-    snowMeshes[layer].setMatrixAt(index, dummy.matrix);
-  }
-
-  treeColliders.push({
-  x,
-  z,
-  radius: size * 0.35 + 0.5
-});
-  placedTrees++;
-}
-
-// Aggiunge alla scena soltanto gli alberi effettivamente creati
-trunkMesh.count = placedTrees;
-
-for (const mesh of pineMeshes) {
-  mesh.count = placedTrees * 3;
-}
-
-for (const mesh of snowMeshes) {
-  mesh.count = placedTrees * 3;
-}
-
-scene.add(trunkMesh);
-
-for (const mesh of pineMeshes) scene.add(mesh);
-for (const mesh of snowMeshes) scene.add(mesh);
 
 // =====================================
 // NEVE CHE CADE - FIOCCHI MORBIDI
