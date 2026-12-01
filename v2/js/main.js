@@ -366,11 +366,10 @@ cabinLoader.load(
       const rotation = random() * Math.PI * 2;
 
       treeDummy.position.set(
-        x,
-        groundHeight,
-        z
-      );
-
+  x,
+  groundHeight + 4.25 * sizeVariation,
+  z
+);
       treeDummy.rotation.set(0, rotation, 0);
 
       treeDummy.scale.setScalar(
