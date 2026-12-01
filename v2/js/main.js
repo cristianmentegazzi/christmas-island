@@ -12,10 +12,8 @@ const loading = document.getElementById('loading');
 // =====================================
 
 const scene = new THREE.Scene();
-
 scene.fog = new THREE.FogExp2(0x071323, 0.0012);
 
-// TELECAMERA IN PRIMA PERSONA
 const camera = new THREE.PerspectiveCamera(
   70,
   window.innerWidth / window.innerHeight,
@@ -26,9 +24,9 @@ const camera = new THREE.PerspectiveCamera(
 camera.position.set(0, 3, 12);
 camera.lookAt(0, 5, -30);
 
-// SKYBOX PANORAMICA 360°
+// SKYBOX
 const skyTexture = new THREE.TextureLoader().load(
-new URL('../assets/night-sky-8k.jpg', import.meta.url).href,
+  new URL('../assets/night-sky-8k.jpg', import.meta.url).href,
   undefined,
   undefined,
   (error) => console.error('Errore caricamento skybox:', error)
@@ -36,21 +34,19 @@ new URL('../assets/night-sky-8k.jpg', import.meta.url).href,
 
 skyTexture.mapping = THREE.EquirectangularReflectionMapping;
 skyTexture.colorSpace = THREE.SRGBColorSpace;
-
 scene.background = skyTexture;
 scene.backgroundIntensity = 0.45;
-// LUNA
-const moonGeometry = new THREE.SphereGeometry(12, 32, 32);
-const moonMaterial = new THREE.MeshBasicMaterial({
-  color: 0xfff2d6
-});
 
-const moon = new THREE.Mesh(moonGeometry, moonMaterial);
+// LUNA
+const moon = new THREE.Mesh(
+  new THREE.SphereGeometry(12, 32, 32),
+  new THREE.MeshBasicMaterial({ color: 0xfff2d6 })
+);
 moon.position.set(80, 220, -450);
 scene.add(moon);
 
 // =====================================
-// RENDERER OTTIMIZZATO
+// RENDERER
 // =====================================
 
 const renderer = new THREE.WebGLRenderer({
@@ -61,11 +57,10 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-
 game.appendChild(renderer.domElement);
 
 // =====================================
-// ILLUMINAZIONE NOTTURNA
+// ILLUMINAZIONE ESTERNA
 // =====================================
 
 scene.add(new THREE.AmbientLight(0x9aafd0, 1.25));
@@ -75,7 +70,7 @@ moonLight.position.set(-50, 90, 40);
 scene.add(moonLight);
 
 // =====================================
-// MONTAGNE ALPINE
+// MONTAGNE
 // =====================================
 
 const peaks = [
@@ -97,7 +92,6 @@ const peaks = [
 function terrainHeight(x, z) {
   let height = -1.5;
 
-  // Ondulazioni naturali della vallata
   height += Math.sin(x * 0.035) * 1.2;
   height += Math.cos(z * 0.028) * 1.5;
   height += Math.sin((x + z) * 0.018) * 1.3;
@@ -108,11 +102,9 @@ function terrainHeight(x, z) {
   for (const peak of peaks) {
     const dx = x - peak[0];
     const dz = z - peak[1];
-
     const distance = Math.sqrt(dx * dx + dz * dz);
     const angle = Math.atan2(dz, dx);
 
-    // Profili irregolari delle montagne
     const irregularity =
       1
       + Math.sin(angle * 5 + peak[4]) * 0.12
@@ -120,7 +112,6 @@ function terrainHeight(x, z) {
       + Math.sin(angle * 13 + peak[4]) * 0.025;
 
     const radius = peak[3] * irregularity;
-
     const normalizedDistance = distance / radius;
 
     if (normalizedDistance < 3.2) {
@@ -133,13 +124,8 @@ function terrainHeight(x, z) {
         + Math.sin(x * 0.09 + peak[4]) * 0.025
         + Math.cos(z * 0.12 + peak[4]) * 0.025;
 
-      const mountain =
-        peak[2] * influence * ridgeNoise;
-
-      mountainHeight = Math.max(
-        mountainHeight,
-        mountain
-      );
+      const mountain = peak[2] * influence * ridgeNoise;
+      mountainHeight = Math.max(mountainHeight, mountain);
     }
   }
 
@@ -150,13 +136,7 @@ function terrainHeight(x, z) {
 // TERRENO INNEVATO
 // =====================================
 
-const terrainGeometry = new THREE.PlaneGeometry(
-  600,
-  600,
-  220,
-  220
-);
-
+const terrainGeometry = new THREE.PlaneGeometry(600, 600, 220, 220);
 const terrainPositions = terrainGeometry.attributes.position;
 const terrainColors = [];
 
@@ -167,7 +147,6 @@ const highSnow = new THREE.Color(0xf1f5fa);
 for (let i = 0; i < terrainPositions.count; i++) {
   const x = terrainPositions.getX(i);
   const z = -terrainPositions.getY(i);
-
   const height = terrainHeight(x, z);
 
   terrainPositions.setZ(i, height);
@@ -207,10 +186,9 @@ const terrain = new THREE.Mesh(
 
 scene.add(terrain);
 
-
- // =====================================
- // WINTER CABIN - MODELLO 3D GLB
- // =====================================
+// =====================================
+// LOADER MODELLI
+// =====================================
 
 const ktx2Loader = new KTX2Loader();
 
@@ -221,9 +199,82 @@ ktx2Loader.setTranscoderPath(
 ktx2Loader.detectSupport(renderer);
 
 const cabinLoader = new GLTFLoader();
-
 cabinLoader.setKTX2Loader(ktx2Loader);
 cabinLoader.setMeshoptDecoder(MeshoptDecoder);
+
+// =====================================
+// SISTEMA COLLISIONI
+// =====================================
+
+const exteriorColliders = [];
+const interiorColliders = [];
+const treeColliders = [];
+
+const playerRadius = 0.45;
+let insideChalet = false;
+
+const exteriorEntrancePoint = new THREE.Vector3(0, 0, -28);
+
+function addRectCollider(list, minX, maxX, minZ, maxZ) {
+  list.push({
+    type: 'rect',
+    minX,
+    maxX,
+    minZ,
+    maxZ
+  });
+}
+
+function addCircleCollider(list, x, z, radius) {
+  list.push({
+    type: 'circle',
+    x,
+    z,
+    radius
+  });
+}
+
+function collidesWith(list, x, z) {
+  for (const obstacle of list) {
+    if (obstacle.type === 'rect') {
+      if (
+        x + playerRadius > obstacle.minX &&
+        x - playerRadius < obstacle.maxX &&
+        z + playerRadius > obstacle.minZ &&
+        z - playerRadius < obstacle.maxZ
+      ) {
+        return true;
+      }
+    }
+
+    if (obstacle.type === 'circle') {
+      const dx = x - obstacle.x;
+      const dz = z - obstacle.z;
+      const minimumDistance = playerRadius + obstacle.radius;
+
+      if (dx * dx + dz * dz < minimumDistance * minimumDistance) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+function isPositionBlocked(x, z) {
+  if (insideChalet) {
+    return collidesWith(interiorColliders, x, z);
+  }
+
+  return (
+    collidesWith(exteriorColliders, x, z) ||
+    collidesWith(treeColliders, x, z)
+  );
+}
+
+// =====================================
+// WINTER CABIN ESTERNO
+// =====================================
 
 cabinLoader.load(
   new URL('../assets/winter-cabin.glb', import.meta.url).href,
@@ -232,21 +283,17 @@ cabinLoader.load(
     const cabinModel = gltf.scene;
     cabinModel.name = 'ExteriorCabin';
 
-    // Calcola le dimensioni originali
     const originalBounds = new THREE.Box3().setFromObject(cabinModel);
     const originalSize = originalBounds.getSize(new THREE.Vector3());
 
-    // Adatta la larghezza dello chalet a circa 18 metri
     const targetWidth = 18;
     const scale = targetWidth / originalSize.x;
 
     cabinModel.scale.setScalar(scale);
 
-    // Ricalcola le dimensioni dopo il ridimensionamento
     const bounds = new THREE.Box3().setFromObject(cabinModel);
     const center = bounds.getCenter(new THREE.Vector3());
 
-    // Posiziona la base sul terreno e centra il modello
     cabinModel.position.set(
       -center.x,
       terrainHeight(0, -42) - bounds.min.y,
@@ -254,6 +301,69 @@ cabinLoader.load(
     );
 
     scene.add(cabinModel);
+    cabinModel.updateMatrixWorld(true);
+
+    const cabinBounds = new THREE.Box3().setFromObject(cabinModel);
+
+    const minX = cabinBounds.min.x;
+    const maxX = cabinBounds.max.x;
+    const minZ = cabinBounds.min.z;
+    const maxZ = cabinBounds.max.z;
+
+    // Punto provvisorio d'ingresso sul lato +Z.
+    exteriorEntrancePoint.set(
+      (minX + maxX) / 2,
+      terrainHeight((minX + maxX) / 2, maxZ + 3.2) + 1.7,
+      maxZ + 3.2
+    );
+
+    const wallThickness = 0.8;
+    const doorwayHalfWidth = 1.5;
+    const doorCenterX = (minX + maxX) / 2;
+
+    // Parete posteriore.
+    addRectCollider(
+      exteriorColliders,
+      minX,
+      maxX,
+      minZ - wallThickness,
+      minZ + wallThickness
+    );
+
+    // Parete sinistra.
+    addRectCollider(
+      exteriorColliders,
+      minX,
+      minX + wallThickness,
+      minZ,
+      maxZ
+    );
+
+    // Parete destra.
+    addRectCollider(
+      exteriorColliders,
+      maxX - wallThickness,
+      maxX,
+      minZ,
+      maxZ
+    );
+
+    // Parete frontale con apertura.
+    addRectCollider(
+      exteriorColliders,
+      minX,
+      doorCenterX - doorwayHalfWidth,
+      maxZ - wallThickness,
+      maxZ + wallThickness
+    );
+
+    addRectCollider(
+      exteriorColliders,
+      doorCenterX + doorwayHalfWidth,
+      maxX,
+      maxZ - wallThickness,
+      maxZ + wallThickness
+    );
 
     console.log('Winter Cabin caricata correttamente!');
   },
@@ -265,16 +375,14 @@ cabinLoader.load(
   }
 );
 
-
 // =====================================
-// CHRISTMAS ISLAND - INTERNO DELLO CHALET
+// INTERNO DELLO CHALET
 // =====================================
 
 const interior = new THREE.Group();
 interior.name = 'ChaletInterior';
 interior.visible = false;
 
-// Materiali
 const woodMaterial = new THREE.MeshStandardMaterial({
   color: 0x68452f,
   roughness: 0.85
@@ -285,39 +393,331 @@ const wallMaterial = new THREE.MeshStandardMaterial({
   roughness: 0.9
 });
 
-// Pavimento
+const beamMaterial = new THREE.MeshStandardMaterial({
+  color: 0x38251c,
+  roughness: 0.82
+});
+
+const trimMaterial = new THREE.MeshStandardMaterial({
+  color: 0x38251d,
+  roughness: 0.8
+});
+
+function addInteriorBox(
+  name,
+  width,
+  height,
+  depth,
+  material,
+  x,
+  y,
+  z,
+  rotationY = 0
+) {
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(width, height, depth),
+    material
+  );
+
+  mesh.name = name;
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = rotationY;
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+
+  interior.add(mesh);
+  return mesh;
+}
+
+// PAVIMENTO
 const interiorFloor = new THREE.Mesh(
   new THREE.BoxGeometry(18, 0.3, 14),
   woodMaterial
 );
+
 interiorFloor.position.set(0, 0, 0);
 interior.add(interiorFloor);
 
-// Parete posteriore
-const backWall = new THREE.Mesh(
-  new THREE.BoxGeometry(18, 8, 0.3),
-  wallMaterial
+// PARETE POSTERIORE
+addInteriorBox(
+  'BackWall',
+  18,
+  8,
+  0.3,
+  wallMaterial,
+  0,
+  4,
+  -7
 );
-backWall.position.set(0, 4, -7);
-interior.add(backWall);
 
-// Parete sinistra
-const leftWall = new THREE.Mesh(
-  new THREE.BoxGeometry(0.3, 8, 14),
-  wallMaterial
+// PARETI LATERALI CON APERTURE PER LE FINESTRE
+for (const x of [-9, 9]) {
+  const lower = new THREE.Mesh(
+    new THREE.BoxGeometry(0.3, 2.9, 14),
+    wallMaterial
+  );
+
+  lower.position.set(x, 1.45, 0);
+  interior.add(lower);
+
+  const upper = new THREE.Mesh(
+    new THREE.BoxGeometry(0.3, 2.35, 14),
+    wallMaterial
+  );
+
+  upper.position.set(x, 6.825, 0);
+  interior.add(upper);
+
+  for (const [z, depth] of [
+    [-5.45, 3.1],
+    [0.05, 1.5],
+    [5.5, 3.0]
+  ]) {
+    addInteriorBox(
+      'SideWallSection',
+      0.3,
+      2.5,
+      depth,
+      wallMaterial,
+      x,
+      4.35,
+      z
+    );
+  }
+}
+
+// SOFFITTO
+const ceilingMaterial = new THREE.MeshStandardMaterial({
+  color: 0x493326,
+  roughness: 0.9
+});
+
+addInteriorBox(
+  'Ceiling',
+  18,
+  0.35,
+  14,
+  ceilingMaterial,
+  0,
+  8.05,
+  0
 );
-leftWall.position.set(-9, 4, 0);
-interior.add(leftWall);
 
-// Parete destra
-const rightWall = new THREE.Mesh(
-  new THREE.BoxGeometry(0.3, 8, 14),
-  wallMaterial
+// TRAVI DEL SOFFITTO
+for (const z of [-5.5, -2.0, 1.5, 5.0]) {
+  addInteriorBox(
+    'CeilingBeam',
+    18,
+    0.32,
+    0.38,
+    beamMaterial,
+    0,
+    7.72,
+    z
+  );
+}
+
+// BATTISCOPA
+addInteriorBox(
+  'BackBaseboard',
+  17.8,
+  0.32,
+  0.18,
+  trimMaterial,
+  0,
+  0.35,
+  -6.78
 );
-rightWall.position.set(9, 4, 0);
-interior.add(rightWall);
 
-// Illuminazione calda
+addInteriorBox(
+  'LeftBaseboard',
+  0.18,
+  0.32,
+  13.7,
+  trimMaterial,
+  -8.78,
+  0.35,
+  0
+);
+
+addInteriorBox(
+  'RightBaseboard',
+  0.18,
+  0.32,
+  13.7,
+  trimMaterial,
+  8.78,
+  0.35,
+  0
+);
+
+// FINESTRE
+const glassMaterial = new THREE.MeshStandardMaterial({
+  color: 0x789bb5,
+  emissive: 0x243f59,
+  emissiveIntensity: 0.45,
+  roughness: 0.25,
+  metalness: 0.05,
+  transparent: true,
+  opacity: 0.45,
+  side: THREE.DoubleSide
+});
+
+const windowFrameMaterial = new THREE.MeshStandardMaterial({
+  color: 0x3c291f,
+  roughness: 0.75
+});
+
+function addSideWindow(side, z) {
+  const x = side * 8.79;
+
+  const pane = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.2, 2.5),
+    glassMaterial
+  );
+
+  pane.position.set(x, 4.35, z);
+  pane.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+  interior.add(pane);
+
+  const frameX = side * 8.72;
+
+  for (const offset of [-1.65, 1.65]) {
+    addInteriorBox(
+      'WindowFrameVertical',
+      0.18,
+      2.85,
+      0.18,
+      windowFrameMaterial,
+      frameX,
+      4.35,
+      z + offset
+    );
+  }
+
+  addInteriorBox(
+    'WindowFrameTop',
+    0.18,
+    0.18,
+    3.45,
+    windowFrameMaterial,
+    frameX,
+    5.77,
+    z
+  );
+
+  addInteriorBox(
+    'WindowFrameBottom',
+    0.18,
+    0.18,
+    3.45,
+    windowFrameMaterial,
+    frameX,
+    2.93,
+    z
+  );
+
+  addInteriorBox(
+    'WindowCrossbar',
+    0.2,
+    0.12,
+    3.2,
+    windowFrameMaterial,
+    frameX,
+    4.35,
+    z
+  );
+}
+
+addSideWindow(-1, -2.3);
+addSideWindow(1, -2.3);
+addSideWindow(-1, 2.4);
+addSideWindow(1, 2.4);
+
+// PARETE FRONTALE CON PORTA
+addInteriorBox(
+  'FrontWallLeft',
+  7.7,
+  8,
+  0.3,
+  wallMaterial,
+  -5.15,
+  4,
+  7
+);
+
+addInteriorBox(
+  'FrontWallRight',
+  7.7,
+  8,
+  0.3,
+  wallMaterial,
+  5.15,
+  4,
+  7
+);
+
+// CORNICE PORTA
+const doorFrameMaterial = new THREE.MeshStandardMaterial({
+  color: 0x38251d,
+  roughness: 0.75
+});
+
+addInteriorBox(
+  'ExitDoorJambLeft',
+  0.28,
+  4.0,
+  0.38,
+  doorFrameMaterial,
+  -1.55,
+  2.0,
+  6.78
+);
+
+addInteriorBox(
+  'ExitDoorJambRight',
+  0.28,
+  4.0,
+  0.38,
+  doorFrameMaterial,
+  1.55,
+  2.0,
+  6.78
+);
+
+addInteriorBox(
+  'ExitDoorHeader',
+  3.35,
+  0.3,
+  0.38,
+  doorFrameMaterial,
+  0,
+  4.0,
+  6.78
+);
+
+// PORTA APERTA
+const openDoorMaterial = new THREE.MeshStandardMaterial({
+  color: 0x563a29,
+  roughness: 0.82
+});
+
+addInteriorBox(
+  'OpenExitDoor',
+  2.7,
+  3.8,
+  0.16,
+  openDoorMaterial,
+  2.75,
+  1.95,
+  6.55,
+  -0.75
+);
+
+// =====================================
+// ILLUMINAZIONE INTERNA
+// =====================================
+
 const interiorLight = new THREE.AmbientLight(0xffc98a, 1.5);
 interior.add(interiorLight);
 
@@ -326,10 +726,36 @@ const fireplaceLight = new THREE.PointLight(
   5,
   15
 );
+
 fireplaceLight.position.set(0, 2.5, -4.5);
 interior.add(fireplaceLight);
 
-// Caricamento camino Vinish
+const ceilingLamp = new THREE.PointLight(0xffd49a, 2.2, 18);
+ceilingLamp.position.set(0, 7, 0);
+interior.add(ceilingLamp);
+
+// LAMPADARIO
+const goldMaterial = new THREE.MeshStandardMaterial({
+  color: 0xc49a45,
+  metalness: 0.55,
+  roughness: 0.35
+});
+
+addInteriorBox(
+  'CeilingLampShade',
+  0.8,
+  0.45,
+  0.8,
+  goldMaterial,
+  0,
+  7.15,
+  0
+);
+
+// =====================================
+// CAMINO 3D
+// =====================================
+
 cabinLoader.load(
   new URL(
     '../assets/vinish-christmas/fireplace.glb',
@@ -344,6 +770,13 @@ cabinLoader.load(
 
     interior.add(fireplace);
 
+    addCircleCollider(
+      interiorColliders,
+      0,
+      -5.8,
+      1.8
+    );
+
     console.log('Camino Vinish caricato!');
   },
 
@@ -354,22 +787,398 @@ cabinLoader.load(
   }
 );
 
+// =====================================
+// ALBERO DI NATALE
+// =====================================
+
+const greenMaterial = new THREE.MeshStandardMaterial({
+  color: 0x174c36,
+  roughness: 0.9
+});
+
+const pineMaterial = new THREE.MeshStandardMaterial({
+  color: 0x0d3829,
+  roughness: 0.95
+});
+
+const treeX = -5.8;
+const treeZ = -4.25;
+
+addInteriorBox(
+  'ChristmasTreeTrunk',
+  0.45,
+  1.2,
+  0.45,
+  beamMaterial,
+  treeX,
+  0.75,
+  treeZ
+);
+
+for (let i = 0; i < 4; i++) {
+  const tier = new THREE.Mesh(
+    new THREE.ConeGeometry(1.65 - i * 0.25, 2.1, 10),
+    i % 2 === 0 ? pineMaterial : greenMaterial
+  );
+
+  tier.position.set(treeX, 2.0 + i * 1.05, treeZ);
+  interior.add(tier);
+}
+
+const star = new THREE.Mesh(
+  new THREE.OctahedronGeometry(0.38),
+  goldMaterial
+);
+
+star.position.set(treeX, 6.4, treeZ);
+interior.add(star);
+
+const baubleMaterials = [
+  goldMaterial,
+  new THREE.MeshStandardMaterial({
+    color: 0xb52e37,
+    metalness: 0.25,
+    roughness: 0.3
+  }),
+  new THREE.MeshStandardMaterial({ color: 0xe8dfce })
+];
+
+for (let i = 0; i < 24; i++) {
+  const angle = i * 2.399;
+  const tier = i % 4;
+  const radius = 1.25 - tier * 0.22;
+
+  const bauble = new THREE.Mesh(
+    new THREE.SphereGeometry(0.13, 10, 8),
+    baubleMaterials[i % baubleMaterials.length]
+  );
+
+  bauble.position.set(
+    treeX + Math.cos(angle) * radius,
+    1.55 + tier * 1.05,
+    treeZ + Math.sin(angle) * radius
+  );
+
+  interior.add(bauble);
+}
+
+addCircleCollider(interiorColliders, treeX, treeZ, 1.05);
+
+// =====================================
+// TAPPETO
+// =====================================
+
+const rugMaterial = new THREE.MeshStandardMaterial({
+  color: 0x7d2630,
+  roughness: 1
+});
+
+const rug = new THREE.Mesh(
+  new THREE.BoxGeometry(7.2, 0.06, 5.0),
+  rugMaterial
+);
+
+rug.position.set(0, 0.19, 0.1);
+interior.add(rug);
+
+// =====================================
+// DIVANO
+// =====================================
+
+const sofaMaterial = new THREE.MeshStandardMaterial({
+  color: 0x6b2630,
+  roughness: 0.95
+});
+
+const cushionMaterial = new THREE.MeshStandardMaterial({
+  color: 0x9b3d43,
+  roughness: 0.95
+});
+
+const fabricCream = new THREE.MeshStandardMaterial({
+  color: 0xe7d8bd,
+  roughness: 1
+});
+
+const darkWood = new THREE.MeshStandardMaterial({
+  color: 0x4a3022,
+  roughness: 0.8
+});
+
+addInteriorBox(
+  'SofaBase',
+  3.8,
+  0.65,
+  1.35,
+  sofaMaterial,
+  5.8,
+  0.65,
+  0.4
+);
+
+addInteriorBox(
+  'SofaBack',
+  3.8,
+  1.25,
+  0.35,
+  sofaMaterial,
+  5.8,
+  1.35,
+  -0.15
+);
+
+addInteriorBox(
+  'SofaArmLeft',
+  0.35,
+  1.0,
+  1.35,
+  sofaMaterial,
+  3.9,
+  1.0,
+  0.4
+);
+
+addInteriorBox(
+  'SofaArmRight',
+  0.35,
+  1.0,
+  1.35,
+  sofaMaterial,
+  7.7,
+  1.0,
+  0.4
+);
+
+for (const x of [4.85, 5.8, 6.75]) {
+  addInteriorBox(
+    'SofaSeatCushion',
+    0.88,
+    0.18,
+    1.0,
+    cushionMaterial,
+    x,
+    1.05,
+    0.48
+  );
+
+  addInteriorBox(
+    'SofaBackCushion',
+    0.82,
+    0.82,
+    0.2,
+    fabricCream,
+    x,
+    1.62,
+    -0.02
+  );
+}
+
+addRectCollider(interiorColliders, 3.65, 7.95, -0.45, 1.25);
+
+// =====================================
+// POLTRONE
+// =====================================
+
+function addArmchair(x, z, rotation = 0) {
+  const chair = new THREE.Group();
+
+  chair.position.set(x, 0, z);
+  chair.rotation.y = rotation;
+
+  const seat = new THREE.Mesh(
+    new THREE.BoxGeometry(2.0, 0.55, 1.7),
+    sofaMaterial
+  );
+
+  seat.position.y = 0.65;
+  chair.add(seat);
+
+  const back = new THREE.Mesh(
+    new THREE.BoxGeometry(2.0, 1.25, 0.32),
+    sofaMaterial
+  );
+
+  back.position.set(0, 1.35, -0.68);
+  chair.add(back);
+
+  for (const sx of [-1, 1]) {
+    const arm = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.9, 1.7),
+      sofaMaterial
+    );
+
+    arm.position.set(sx * 0.84, 0.95, 0);
+    chair.add(arm);
+  }
+
+  interior.add(chair);
+  addCircleCollider(interiorColliders, x, z, 1.25);
+}
+
+addArmchair(-5.6, 0.2, Math.PI / 2);
+addArmchair(-5.6, 3.4, Math.PI / 2);
+
+// =====================================
+// TAVOLINO
+// =====================================
+
+addInteriorBox(
+  'CoffeeTableTop',
+  2.6,
+  0.18,
+  1.45,
+  darkWood,
+  0,
+  0.85,
+  0.3
+);
+
+for (const x of [-1.05, 1.05]) {
+  for (const z of [-0.22, 0.82]) {
+    addInteriorBox(
+      'CoffeeTableLeg',
+      0.16,
+      0.72,
+      0.16,
+      goldMaterial,
+      x,
+      0.47,
+      z
+    );
+  }
+}
+
+addRectCollider(interiorColliders, -1.45, 1.45, -0.55, 1.15);
+
+// =====================================
+// REGALI
+// =====================================
+
+const giftColors = [
+  0x9f2633,
+  0x1c5a43,
+  0xd3ad62,
+  0xe8dfce
+];
+
+for (let i = 0; i < 12; i++) {
+  const angle = (i / 12) * Math.PI * 2;
+  const radius = 1.65 + (i % 3) * 0.18;
+
+  const x = treeX + Math.cos(angle) * radius;
+  const z = treeZ + Math.sin(angle) * radius;
+  const size = 0.48 + (i % 3) * 0.12;
+
+  const giftMaterial = new THREE.MeshStandardMaterial({
+    color: giftColors[i % giftColors.length],
+    roughness: 0.65
+  });
+
+  const gift = new THREE.Mesh(
+    new THREE.BoxGeometry(size, size * 0.78, size),
+    giftMaterial
+  );
+
+  gift.position.set(
+    x,
+    0.18 + size * 0.39,
+    z
+  );
+
+  interior.add(gift);
+
+  const ribbon = new THREE.Mesh(
+    new THREE.BoxGeometry(size * 0.16, size * 0.8, size * 1.02),
+    goldMaterial
+  );
+
+  ribbon.position.copy(gift.position);
+  interior.add(ribbon);
+}
+
+// =====================================
+// QUADRI E DECORAZIONI
+// =====================================
+
+const pictureMaterial = new THREE.MeshStandardMaterial({
+  color: 0x263e39,
+  roughness: 0.8
+});
+
+addInteriorBox(
+  'WinterPictureLeft',
+  1.5,
+  1.8,
+  0.12,
+  pictureMaterial,
+  -4.4,
+  5.0,
+  -6.72
+);
+
+addInteriorBox(
+  'WinterPictureRight',
+  1.5,
+  1.8,
+  0.12,
+  pictureMaterial,
+  4.4,
+  5.0,
+  -6.72
+);
+
+const wreath = new THREE.Mesh(
+  new THREE.TorusGeometry(0.72, 0.13, 8, 24),
+  greenMaterial
+);
+
+wreath.position.set(0, 5.45, 6.72);
+interior.add(wreath);
+
+const wreathBow = new THREE.Mesh(
+  new THREE.TorusKnotGeometry(0.18, 0.07, 40, 6),
+  new THREE.MeshStandardMaterial({ color: 0xb52e37 })
+);
+
+wreathBow.position.set(0, 4.85, 6.68);
+interior.add(wreathBow);
+
+// =====================================
+// COLLISIONI INTERNE
+// =====================================
+
+// Parete posteriore e laterali.
+addRectCollider(interiorColliders, -9, 9, -7.3, -6.7);
+addRectCollider(interiorColliders, -9.3, -8.7, -7, 7);
+addRectCollider(interiorColliders, 8.7, 9.3, -7, 7);
+
+// Parete frontale: apertura centrale per la porta.
+addRectCollider(interiorColliders, -9, -1.95, 6.7, 7.3);
+addRectCollider(interiorColliders, 1.95, 9, 6.7, 7.3);
+
+// Limiti di movimento interni.
+const interiorBounds = {
+  minX: -8.25,
+  maxX: 8.25,
+  minZ: -6.25,
+  maxZ: 6.25
+};
+
+// Posizione della stanza sotto la mappa.
 scene.add(interior);
 interior.position.set(0, -100, 0);
 
- // =====================================
- // FORESTA REALISTICA - SNOWY PINE
- // =====================================
+// =====================================
+// FORESTA
+// =====================================
 
 const treeCount = 420;
-const treeColliders = [];
 
 const treeModelURL = new URL(
   '../assets/snowy-pine.glb',
   import.meta.url
 ).href;
 
-// Generatore casuale ripetibile
 let seed = 123456;
 
 function random() {
@@ -385,18 +1194,15 @@ cabinLoader.load(
 
     model.updateMatrixWorld(true);
 
-    // Dimensioni originali del modello
     const originalBounds = new THREE.Box3().setFromObject(model);
     const originalSize = originalBounds.getSize(new THREE.Vector3());
 
-    // Altezza degli alberi
     const targetHeight = 8.5;
     const scale = targetHeight / originalSize.y;
 
     model.scale.setScalar(scale);
     model.updateMatrixWorld(true);
 
-    // Centra il modello e allinea la base
     const bounds = new THREE.Box3().setFromObject(model);
     const center = bounds.getCenter(new THREE.Vector3());
 
@@ -404,14 +1210,12 @@ cabinLoader.load(
     model.position.y -= bounds.min.y;
     model.position.z -= center.z;
 
-    // Modello originale da duplicare
     const treeTemplate = new THREE.Group();
     treeTemplate.add(model);
 
     let placedTrees = 0;
     let attempts = 0;
 
-    // Distribuzione degli alberi
     while (
       placedTrees < treeCount &&
       attempts < treeCount * 8
@@ -421,12 +1225,9 @@ cabinLoader.load(
       const x = (random() - 0.5) * 280;
       const z = (random() - 0.5) * 280;
 
-      // Zona centrale più libera
       const distanceFromCenter = Math.sqrt(x * x + z * z);
-
       if (distanceFromCenter < 24) continue;
 
-      // Spazio libero intorno allo chalet
       const distanceFromCabin = Math.sqrt(
         x * x + Math.pow(z + 42, 2)
       );
@@ -434,11 +1235,8 @@ cabinLoader.load(
       if (distanceFromCabin < 28) continue;
 
       const groundHeight = terrainHeight(x, z);
-
-      // Evita le cime più ripide
       if (groundHeight > 22) continue;
 
-      // Variazioni naturali
       const variation = 0.8 + random() * 0.35;
       const rotation = random() * Math.PI * 2;
 
@@ -448,7 +1246,6 @@ cabinLoader.load(
       tree.rotation.y = rotation;
       tree.scale.setScalar(variation);
 
-      // Ottimizzazione per dispositivi mobili
       tree.traverse((object) => {
         if (object.isMesh) {
           object.castShadow = false;
@@ -458,35 +1255,28 @@ cabinLoader.load(
 
       scene.add(tree);
 
-      // Collisione con il tronco
-      treeColliders.push({
-        x: x,
-        z: z,
-        radius: 1.8 * variation
-      });
+      addCircleCollider(
+        treeColliders,
+        x,
+        z,
+        1.8 * variation
+      );
 
       placedTrees++;
     }
 
-    console.log(
-      'Foresta caricata:',
-      placedTrees,
-      'alberi'
-    );
+    console.log('Foresta caricata:', placedTrees, 'alberi');
   },
 
   undefined,
 
   (error) => {
-    console.error(
-      'Errore caricamento foresta:',
-      error
-    );
+    console.error('Errore caricamento foresta:', error);
   }
 );
 
 // =====================================
-// SENTIERI NATURALI NELLA NEVE
+// SENTIERI NELLA NEVE
 // =====================================
 
 const forestTrails = [
@@ -601,10 +1391,8 @@ for (const points of forestTrails) {
   createSnowTrail(points);
 }
 
-console.log('Sentieri innevati caricati!');
-
 // =====================================
-// NEVE CHE CADE - FIOCCHI MORBIDI
+// NEVE CHE CADE
 // =====================================
 
 const snowTextureCanvas = document.createElement('canvas');
@@ -627,7 +1415,6 @@ snowContext.fillStyle = snowGradient;
 snowContext.fillRect(0, 0, 64, 64);
 
 const snowTexture = new THREE.CanvasTexture(snowTextureCanvas);
-
 const snowSystems = [];
 
 const snowLayers = [
@@ -666,7 +1453,6 @@ for (const layer of snowLayers) {
   });
 
   const particles = new THREE.Points(geometry, material);
-
   scene.add(particles);
 
   snowSystems.push({
@@ -675,7 +1461,6 @@ for (const layer of snowLayers) {
     speed: layer.speed
   });
 }
-
 
 // =====================================
 // MOVIMENTO IN PRIMA PERSONA
@@ -700,7 +1485,9 @@ window.addEventListener('keyup', (event) => {
   keys[event.code] = false;
 });
 
-// CONTROLLI TOUCH
+// =====================================
+// JOYSTICK TOUCH
+// =====================================
 
 const controls = document.createElement('div');
 
@@ -713,8 +1500,6 @@ controls.style.cssText = `
 `;
 
 document.body.appendChild(controls);
-
-// JOYSTICK
 
 const joystick = document.createElement('div');
 
@@ -791,7 +1576,9 @@ function stopJoystick(event) {
 joystick.addEventListener('pointerup', stopJoystick);
 joystick.addEventListener('pointercancel', stopJoystick);
 
+// =====================================
 // ROTAZIONE DELLA VISUALE
+// =====================================
 
 let lookPointer = null;
 let previousX = 0;
@@ -839,17 +1626,17 @@ function stopLooking(event) {
 renderer.domElement.addEventListener('pointerup', stopLooking);
 renderer.domElement.addEventListener('pointercancel', stopLooking);
 
-// AGGIORNAMENTO DEL MOVIMENTO
-
-let insideChalet = false;
 // =====================================
-// INTERAZIONE CON LO CHALET
+// PULSANTE DI INTERAZIONE
 // =====================================
 
 let outsidePosition = new THREE.Vector3();
+let outsideYaw = movement.yaw;
+let outsidePitch = movement.pitch;
 
 const chaletButton = document.createElement('button');
 
+chaletButton.type = 'button';
 chaletButton.textContent = 'ENTRA NELLO CHALET';
 
 chaletButton.style.cssText = `
@@ -862,67 +1649,96 @@ chaletButton.style.cssText = `
   padding: 16px 28px;
   border: 1px solid rgba(255,255,255,0.7);
   border-radius: 12px;
-  background: rgba(25,35,48,0.9);
+  background: rgba(25,35,48,0.92);
   color: white;
   font-size: 15px;
   font-weight: bold;
   letter-spacing: 1px;
   cursor: pointer;
+  touch-action: manipulation;
 `;
 
 document.body.appendChild(chaletButton);
 
-// Entrata e uscita
+function resetMovementInput() {
+  movement.forward = 0;
+  movement.right = 0;
+
+  for (const key of Object.keys(keys)) {
+    keys[key] = false;
+  }
+
+  stick.style.transform = 'translate(0px, 0px)';
+}
+
+function setView(yaw, pitch) {
+  movement.yaw = yaw;
+  movement.pitch = pitch;
+
+  camera.rotation.order = 'YXZ';
+  camera.rotation.y = yaw;
+  camera.rotation.x = pitch;
+}
+
 chaletButton.addEventListener('click', () => {
-
   if (!insideChalet) {
-
-    // Salva la posizione esterna
     outsidePosition.copy(camera.position);
+    outsideYaw = movement.yaw;
+    outsidePitch = movement.pitch;
 
-    // Mostra l'interno
     interior.visible = true;
-
-    // Teletrasporto all'interno
-    camera.position.set(0, -98.3, 4);
-
     insideChalet = true;
 
+    camera.position.set(0, -98.3, 0);
+    setView(Math.PI, 0);
+
     chaletButton.textContent = 'ESCI DALLO CHALET';
-
   } else {
-
-    // Nasconde l'interno
     interior.visible = false;
-
-    // Ritorna all'esterno
-    camera.position.copy(outsidePosition);
-
     insideChalet = false;
 
+    camera.position.copy(outsidePosition);
+    setView(outsideYaw, outsidePitch);
+
+    chaletButton.textContent = 'ENTRA NELLO CHALET';
     chaletButton.style.display = 'none';
   }
+
+  resetMovementInput();
 });
 
-// Controlla se il giocatore è vicino all'ingresso
+// =====================================
+// CONTROLLO DISTANZA DALLE PORTE
+// =====================================
+
 function updateChaletInteraction() {
+  let canInteract = false;
 
   if (insideChalet) {
-    chaletButton.style.display = 'block';
-    return;
-  }
+    const exitDistance = Math.hypot(
+      camera.position.x,
+      camera.position.z - 5.55
+    );
 
-  const distance = Math.sqrt(
-    Math.pow(camera.position.x, 2) +
-    Math.pow(camera.position.z + 28, 2)
-  );
-
-  if (distance < 6) {
-    chaletButton.style.display = 'block';
+    canInteract = exitDistance < 1.65;
+    chaletButton.textContent = 'ESCI DALLO CHALET';
   } else {
-    chaletButton.style.display = 'none';
+    const entranceDistance = Math.hypot(
+      camera.position.x - exteriorEntrancePoint.x,
+      camera.position.z - exteriorEntrancePoint.z
+    );
+
+    canInteract = entranceDistance < 6;
+    chaletButton.textContent = 'ENTRA NELLO CHALET';
   }
+
+  chaletButton.style.display = canInteract ? 'block' : 'none';
 }
+
+// =====================================
+// AGGIORNAMENTO MOVIMENTO
+// =====================================
+
 function updateMovement(delta) {
   let forward = movement.forward;
   let right = movement.right;
@@ -951,27 +1767,52 @@ function updateMovement(delta) {
 
   if (velocity.lengthSq() > 0) {
     velocity.normalize();
-    camera.position.addScaledVector(
-      velocity,
-      movement.speed * delta
-    );
+
+    const distance = movement.speed * delta;
+
+    const nextX = camera.position.x + velocity.x * distance;
+    const nextZ = camera.position.z + velocity.z * distance;
+
+    // Collisioni separate sugli assi per scivolare lungo gli ostacoli.
+    if (!isPositionBlocked(nextX, camera.position.z)) {
+      camera.position.x = nextX;
+    }
+
+    if (!isPositionBlocked(camera.position.x, nextZ)) {
+      camera.position.z = nextZ;
+    }
   }
 
-  // Mantiene il giocatore sul terreno
-  camera.position.x = THREE.MathUtils.clamp(
-    camera.position.x, -285, 285
-  );
+  if (insideChalet) {
+    camera.position.x = THREE.MathUtils.clamp(
+      camera.position.x,
+      interiorBounds.minX,
+      interiorBounds.maxX
+    );
 
-  camera.position.z = THREE.MathUtils.clamp(
-    camera.position.z, -285, 285
-  );
+    camera.position.z = THREE.MathUtils.clamp(
+      camera.position.z,
+      interiorBounds.minZ,
+      interiorBounds.maxZ
+    );
 
- if (insideChalet) {
-  camera.position.y = -98.3;
-} else {
-  camera.position.y =
-    terrainHeight(camera.position.x, camera.position.z) + 1.7;
-}
+    camera.position.y = -98.3;
+  } else {
+    camera.position.x = THREE.MathUtils.clamp(
+      camera.position.x,
+      -285,
+      285
+    );
+
+    camera.position.z = THREE.MathUtils.clamp(
+      camera.position.z,
+      -285,
+      285
+    );
+
+    camera.position.y =
+      terrainHeight(camera.position.x, camera.position.z) + 1.7;
+  }
 }
 
 // =====================================
@@ -992,17 +1833,14 @@ function animate() {
     for (let i = 0; i < system.count; i++) {
       const index = i * 3;
 
-      // Caduta verticale
       positions.array[index + 1] -= system.speed * delta;
 
-      // Leggero movimento del vento
       positions.array[index] +=
         Math.sin(elapsed * 0.7 + i * 0.15) * delta * 0.45;
 
       positions.array[index + 2] +=
         Math.cos(elapsed * 0.5 + i * 0.12) * delta * 0.3;
 
-      // Ricomincia dall'alto quando raggiunge il terreno
       if (positions.array[index + 1] < 0) {
         positions.array[index + 1] = 90;
         positions.array[index] = (random() - 0.5) * 180;
@@ -1021,7 +1859,7 @@ function animate() {
 animate();
 
 // =====================================
-// ADATTAMENTO ALLO SCHERMO
+// ADATTAMENTO SCHERMO
 // =====================================
 
 window.addEventListener('resize', () => {
