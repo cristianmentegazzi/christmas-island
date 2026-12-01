@@ -261,8 +261,6 @@ function collidesWith(list, x, z) {
 }
 
 function isPositionBlocked(x, z) {
-  // Nell'interno non usiamo collisioni approssimative sugli arredi:
-  // il giocatore può muoversi liberamente e uscire sempre dalla porta.
   if (insideChalet) return false;
 
   return (
@@ -309,7 +307,6 @@ cabinLoader.load(
     const minZ = cabinBounds.min.z;
     const maxZ = cabinBounds.max.z;
 
-    // Punto provvisorio d'ingresso sul lato +Z.
     exteriorEntrancePoint.set(
       (minX + maxX) / 2,
       terrainHeight((minX + maxX) / 2, maxZ + 3.8) + 1.7,
@@ -320,7 +317,6 @@ cabinLoader.load(
     const doorwayHalfWidth = 3.2;
     const doorCenterX = (minX + maxX) / 2;
 
-    // Parete posteriore.
     addRectCollider(
       exteriorColliders,
       minX,
@@ -329,7 +325,6 @@ cabinLoader.load(
       minZ + wallThickness
     );
 
-    // Parete sinistra.
     addRectCollider(
       exteriorColliders,
       minX,
@@ -338,7 +333,6 @@ cabinLoader.load(
       maxZ
     );
 
-    // Parete destra.
     addRectCollider(
       exteriorColliders,
       maxX - wallThickness,
@@ -347,7 +341,6 @@ cabinLoader.load(
       maxZ
     );
 
-    // Parete frontale con apertura.
     addRectCollider(
       exteriorColliders,
       minX,
@@ -382,48 +375,179 @@ const interior = new THREE.Group();
 interior.name = 'ChaletInterior';
 interior.visible = false;
 
-// La stanza ha solo la struttura architettonica essenziale.
-// Arredi e decorazioni vengono caricati dai GLB dei pacchetti scaricati.
-const interiorWood = new THREE.MeshStandardMaterial({ color: 0x60432f, roughness: 0.88 });
-const interiorWall = new THREE.MeshStandardMaterial({ color: 0x72563f, roughness: 0.92 });
-const interiorDarkWood = new THREE.MeshStandardMaterial({ color: 0x38271e, roughness: 0.86 });
+const interiorWood = new THREE.MeshStandardMaterial({
+  color: 0x60432f,
+  roughness: 0.88
+});
+
+const interiorWall = new THREE.MeshStandardMaterial({
+  color: 0x72563f,
+  roughness: 0.92
+});
+
+const interiorDarkWood = new THREE.MeshStandardMaterial({
+  color: 0x38271e,
+  roughness: 0.86
+});
+
 const interiorGlass = new THREE.MeshStandardMaterial({
-  color: 0x9bbbd0, emissive: 0x243b50, emissiveIntensity: 0.35,
-  roughness: 0.25, transparent: true, opacity: 0.28, side: THREE.DoubleSide
+  color: 0x9bbbd0,
+  emissive: 0x243b50,
+  emissiveIntensity: 0.35,
+  roughness: 0.25,
+  transparent: true,
+  opacity: 0.28,
+  side: THREE.DoubleSide
 });
 
 function interiorBox(name, w, h, d, material, x, y, z) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    material
+  );
+
   mesh.name = name;
   mesh.position.set(x, y, z);
   interior.add(mesh);
+
   return mesh;
 }
 
-// Pavimento, parete posteriore e pareti laterali.
+// PAVIMENTO E PARETI
 interiorBox('InteriorFloor', 18, 0.3, 14, interiorWood, 0, 0, 0);
 interiorBox('InteriorBackWall', 18, 8, 0.3, interiorWall, 0, 4, -7);
 interiorBox('InteriorLeftWall', 0.3, 8, 14, interiorWall, -9, 4, 0);
 interiorBox('InteriorRightWall', 0.3, 8, 14, interiorWall, 9, 4, 0);
 
-// Frontale diviso in due parti per lasciare una porta centrale ampia.
+// =====================================
+// PORTA INTERNA IN LEGNO
+// =====================================
+
+// Parete frontale con porta centrale vera.
 interiorBox('InteriorFrontLeft', 7.1, 8, 0.3, interiorWall, -5.45, 4, 7);
 interiorBox('InteriorFrontRight', 7.1, 8, 0.3, interiorWall, 5.45, 4, 7);
-interiorBox('InteriorDoorHeader', 3.8, 0.45, 0.35, interiorDarkWood, 0, 6.05, 7);
+interiorBox('InteriorDoorHeader', 3.9, 0.45, 0.38, interiorDarkWood, 0, 6.05, 7);
 
-// Soffitto e travi semplici: nessun arredo viene simulato con cubi.
-interiorBox('InteriorCeiling', 18, 0.3, 14, interiorDarkWood, 0, 8, 0);
-for (const z of [-5.2, -1.8, 1.8, 5.2]) {
-  interiorBox('InteriorCeilingBeam', 18, 0.22, 0.28, interiorDarkWood, 0, 7.72, z);
+interiorBox('InteriorDoorJambLeft', 0.22, 6.0, 0.42, interiorDarkWood, -1.98, 3.0, 6.88);
+interiorBox('InteriorDoorJambRight', 0.22, 6.0, 0.42, interiorDarkWood, 1.98, 3.0, 6.88);
+interiorBox('InteriorDoorThreshold', 4.0, 0.16, 0.75, interiorDarkWood, 0, 0.05, 6.88);
+
+// Anta in legno incernierata.
+const doorPivot = new THREE.Group();
+doorPivot.name = 'InteriorWoodenDoorPivot';
+doorPivot.position.set(-1.78, 0.18, 6.78);
+interior.add(doorPivot);
+
+const doorPanel = new THREE.Mesh(
+  new THREE.BoxGeometry(3.55, 5.55, 0.2),
+  new THREE.MeshStandardMaterial({
+    color: 0x513522,
+    roughness: 0.9
+  })
+);
+
+doorPanel.position.set(1.78, 2.78, 0);
+doorPanel.castShadow = true;
+doorPivot.add(doorPanel);
+
+const doorInset = new THREE.Mesh(
+  new THREE.BoxGeometry(2.85, 4.75, 0.07),
+  new THREE.MeshStandardMaterial({
+    color: 0x704b30,
+    roughness: 0.88
+  })
+);
+
+doorInset.position.set(1.78, 2.78, 0.13);
+doorPivot.add(doorInset);
+
+for (const y of [0.65, 4.9]) {
+  const rail = new THREE.Mesh(
+    new THREE.BoxGeometry(3.3, 0.16, 0.1),
+    interiorDarkWood
+  );
+
+  rail.position.set(1.78, y, 0.19);
+  doorPivot.add(rail);
 }
 
-// Finestre ampie laterali con telai in legno.
+for (let i = 0; i < 5; i++) {
+  const plank = new THREE.Mesh(
+    new THREE.BoxGeometry(0.035, 4.65, 0.025),
+    new THREE.MeshStandardMaterial({
+      color: i % 2 ? 0x513522 : 0x795335,
+      roughness: 0.95
+    })
+  );
+
+  plank.position.set(0.55 + i * 0.61, 2.78, 0.18);
+  doorPivot.add(plank);
+}
+
+const doorHandle = new THREE.Mesh(
+  new THREE.SphereGeometry(0.105, 12, 12),
+  new THREE.MeshStandardMaterial({
+    color: 0xc49a48,
+    metalness: 0.75,
+    roughness: 0.28
+  })
+);
+
+doorHandle.position.set(3.18, 2.75, 0.27);
+doorPivot.add(doorHandle);
+
+const doorHingeMaterial = new THREE.MeshStandardMaterial({
+  color: 0xb58a4d,
+  metalness: 0.65,
+  roughness: 0.35
+});
+
+for (const y of [0.85, 2.8, 4.75]) {
+  const hinge = new THREE.Mesh(
+    new THREE.BoxGeometry(0.12, 0.34, 0.08),
+    doorHingeMaterial
+  );
+
+  hinge.position.set(0.08, y, 0.17);
+  doorPivot.add(hinge);
+}
+
+let doorTargetAngle = 0;
+
+// =====================================
+// SOFFITTO E TRAVI
+// =====================================
+
+interiorBox('InteriorCeiling', 18, 0.3, 14, interiorDarkWood, 0, 8, 0);
+
+for (const z of [-5.2, -1.8, 1.8, 5.2]) {
+  interiorBox(
+    'InteriorCeilingBeam',
+    18,
+    0.22,
+    0.28,
+    interiorDarkWood,
+    0,
+    7.72,
+    z
+  );
+}
+
+// =====================================
+// FINESTRE
+// =====================================
+
 for (const side of [-1, 1]) {
   for (const z of [-3.1, 2.7]) {
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.8), interiorGlass);
+    const pane = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.4, 2.8),
+      interiorGlass
+    );
+
     pane.position.set(side * 8.82, 4.25, z);
     pane.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
     interior.add(pane);
+
     interiorBox('WindowFrameTop', 0.22, 0.18, 3.7, interiorDarkWood, side * 8.78, 5.72, z);
     interiorBox('WindowFrameBottom', 0.22, 0.18, 3.7, interiorDarkWood, side * 8.78, 2.78, z);
     interiorBox('WindowFrameLeft', 0.22, 3.0, 0.18, interiorDarkWood, side * 8.78, 4.25, z - 1.75);
@@ -431,63 +555,121 @@ for (const side of [-1, 1]) {
   }
 }
 
-// Illuminazione calda.
+// =====================================
+// MENSOLE IN LEGNO
+// =====================================
+
+const shelfWood = new THREE.MeshStandardMaterial({
+  color: 0x4a3021,
+  roughness: 0.88
+});
+
+for (const y of [2.35, 3.45, 4.55]) {
+  interiorBox('WallShelf', 0.82, 0.13, 2.25, shelfWood, -8.38, y, -0.15);
+
+  for (const z of [-1.0, 0.7]) {
+    interiorBox(
+      'ShelfBracket',
+      0.48,
+      0.12,
+      0.12,
+      interiorDarkWood,
+      -8.58,
+      y - 0.19,
+      z
+    );
+  }
+}
+
+// =====================================
+// ILLUMINAZIONE INTERNA
+// =====================================
+
 interior.add(new THREE.AmbientLight(0xffc98a, 1.35));
+
 const interiorMainLight = new THREE.PointLight(0xffc78a, 2.5, 24);
 interiorMainLight.position.set(0, 6.5, 0);
 interior.add(interiorMainLight);
+
 const interiorFireLight = new THREE.PointLight(0xff8a35, 3.5, 13);
 interiorFireLight.position.set(0, 2.0, -5.2);
 interior.add(interiorFireLight);
 
-// Caricamento GLB: adatta le dimensioni, appoggia il modello sul pavimento
-// e usa esclusivamente file che esistono nei pacchetti ricevuti.
+// =====================================
+// CARICAMENTO MODELLI GLB INTERNI
+// =====================================
+
 function loadInteriorGLB(folder, file, position, targetHeight, rotationY = 0) {
   cabinLoader.load(
     new URL(`../assets/${folder}/${file}`, import.meta.url).href,
+
     (gltf) => {
       const model = gltf.scene;
+
       model.rotation.y = rotationY;
       model.updateMatrixWorld(true);
+
       const initialBounds = new THREE.Box3().setFromObject(model);
       const initialSize = initialBounds.getSize(new THREE.Vector3());
+
       const scale = targetHeight / Math.max(initialSize.y, 0.001);
       model.scale.setScalar(scale);
+
       model.updateMatrixWorld(true);
+
       const fittedBounds = new THREE.Box3().setFromObject(model);
+
       model.position.set(
         position[0] - (fittedBounds.min.x + fittedBounds.max.x) / 2,
         position[1] - fittedBounds.min.y,
         position[2] - (fittedBounds.min.z + fittedBounds.max.z) / 2
       );
+
       model.traverse((object) => {
         if (object.isMesh) {
           object.castShadow = true;
           object.receiveShadow = true;
         }
       });
+
       interior.add(model);
       console.log(`Interno: caricato ${file}`);
     },
+
     undefined,
+
     (error) => console.error(`Errore caricamento ${file}:`, error)
   );
 }
 
-// Arredi e decorazioni REALI dai pacchetti Vinish e Winter Holiday.
-loadInteriorGLB('winter-holiday', 'cosy-holiday-fireplace.glb', [0, 0, -5.35], 3.5);
-loadInteriorGLB('winter-holiday', 'decorated-christmas-tree.glb', [-5.7, 0, -3.4], 5.0);
-loadInteriorGLB('winter-holiday', 'toy-workshop-bench.glb', [5.8, 0, -3.8], 2.7, Math.PI);
-loadInteriorGLB('winter-holiday', 'holiday-treats-set.glb', [3.3, 0, 0.8], 1.5);
-loadInteriorGLB('winter-holiday', 'low-poly-holiday-decorations.glb', [-3.3, 0, 1.2], 1.8);
-loadInteriorGLB('vinish-christmas', 'gift-boxes.glb', [-5.2, 0, -1.0], 1.25);
-loadInteriorGLB('vinish-christmas', 'ornaments.glb', [-2.7, 0, -4.7], 1.1);
-loadInteriorGLB('vinish-christmas', 'snow-globe.glb', [3.3, 0, 1.0], 0.75);
-loadInteriorGLB('vinish-christmas', 'gingerbread-house.glb', [4.1, 0, 1.4], 1.15);
-loadInteriorGLB('vinish-christmas', 'stocking.glb', [-2.8, 2.8, -6.72], 0.9);
-loadInteriorGLB('vinish-christmas', 'candy-canes.glb', [6.8, 0, 3.5], 1.1);
+// =====================================
+// DISPOSIZIONE NATURALE DEGLI OGGETTI
+// =====================================
 
-// La stanza si trova sotto la mappa esterna, mantenendo la posizione già usata.
+// Camino e albero sul fondo.
+loadInteriorGLB('winter-holiday', 'cosy-holiday-fireplace.glb', [0, 0, -5.55], 3.35);
+loadInteriorGLB('winter-holiday', 'decorated-christmas-tree.glb', [-5.9, 0, -3.7], 4.65);
+
+// Regali vicino all'albero.
+loadInteriorGLB('vinish-christmas', 'gift-boxes.glb', [-5.0, 0, -0.55], 1.35);
+
+// Piccolo angolo laboratorio e dolci.
+loadInteriorGLB('winter-holiday', 'toy-workshop-bench.glb', [6.45, 0, -1.65], 2.35, Math.PI / 2);
+loadInteriorGLB('winter-holiday', 'holiday-treats-set.glb', [4.8, 0, 2.0], 1.2);
+
+// Decorazioni raccolte, senza riempire il pavimento.
+loadInteriorGLB('winter-holiday', 'low-poly-holiday-decorations.glb', [-3.2, 0, 2.2], 1.35);
+
+// Piccoli oggetti sulle mensole.
+loadInteriorGLB('vinish-christmas', 'ornaments.glb', [-8.05, 2.48, -0.15], 0.62, Math.PI / 2);
+loadInteriorGLB('vinish-christmas', 'snow-globe.glb', [-8.05, 3.58, -0.45], 0.58, Math.PI / 2);
+loadInteriorGLB('vinish-christmas', 'gingerbread-house.glb', [-8.05, 4.68, 0.45], 0.72, Math.PI / 2);
+
+// Ultimi dettagli natalizi.
+loadInteriorGLB('vinish-christmas', 'stocking.glb', [-2.5, 2.7, -6.78], 0.78);
+loadInteriorGLB('vinish-christmas', 'candy-canes.glb', [5.5, 0, 3.2], 0.85);
+
+// Posizione dell'interno.
 interior.position.set(0, -100, 0);
 scene.add(interior);
 
@@ -495,7 +677,7 @@ const interiorBounds = {
   minX: -8.15,
   maxX: 8.15,
   minZ: -6.15,
-  maxZ: 6.1
+  maxZ: 6.35
 };
 
 // =====================================
@@ -564,12 +746,21 @@ cabinLoader.load(
 
       if (distanceFromCabin < 28) continue;
 
-      // Lascia libera l'area del piccolo villaggio natalizio.
       const villageClearings = [
-        [-34, -60, 16], [-18, -72, 13], [8, -78, 18],
-        [38, -57, 22], [34, -22, 15], [-42, -25, 16], [0, -112, 21]
+        [-34, -60, 16],
+        [-18, -72, 13],
+        [8, -78, 18],
+        [38, -57, 22],
+        [34, -22, 15],
+        [-42, -25, 16],
+        [0, -112, 21]
       ];
-      if (villageClearings.some(([cx, cz, radius]) => Math.hypot(x - cx, z - cz) < radius)) continue;
+
+      if (
+        villageClearings.some(
+          ([cx, cz, radius]) => Math.hypot(x - cx, z - cz) < radius
+        )
+      ) continue;
 
       const groundHeight = terrainHeight(x, z);
       if (groundHeight > 22) continue;
@@ -613,42 +804,53 @@ cabinLoader.load(
 );
 
 // =====================================
-// AREA NATALIZIA ESTERNA - MODELLI WINTER HOLIDAY
+// AREA NATALIZIA ESTERNA
 // =====================================
 
 function loadExteriorLandmark(file, x, z, targetFootprint, rotationY = 0) {
   cabinLoader.load(
     new URL(`../assets/winter-holiday/${file}`, import.meta.url).href,
+
     (gltf) => {
       const model = gltf.scene;
+
       model.rotation.y = rotationY;
       model.updateMatrixWorld(true);
+
       const bounds = new THREE.Box3().setFromObject(model);
       const size = bounds.getSize(new THREE.Vector3());
+
       const footprint = Math.max(size.x, size.z, 0.001);
+
       model.scale.setScalar(targetFootprint / footprint);
       model.updateMatrixWorld(true);
+
       const fitted = new THREE.Box3().setFromObject(model);
+
       model.position.set(
         x - (fitted.min.x + fitted.max.x) / 2,
         terrainHeight(x, z) - fitted.min.y,
         z - (fitted.min.z + fitted.max.z) / 2
       );
+
       model.traverse((object) => {
         if (object.isMesh) {
           object.castShadow = true;
           object.receiveShadow = true;
         }
       });
+
       scene.add(model);
       console.log(`Area natalizia: caricato ${file}`);
     },
+
     undefined,
+
     (error) => console.error(`Errore caricamento ${file}:`, error)
   );
 }
 
-// Piccolo villaggio organizzato in una zona dedicata, non attorno alla porta.
+// Piccolo villaggio natalizio.
 loadExteriorLandmark('winter-market-stall.glb', -34, -60, 13, 0.15);
 loadExteriorLandmark('hot-cocoa-stand.glb', -18, -72, 10, -0.2);
 loadExteriorLandmark('snowy-town-corner.glb', 8, -78, 17, Math.PI);
@@ -772,6 +974,79 @@ function createSnowTrail(points, width = 3.2) {
 for (const points of forestTrails) {
   createSnowTrail(points);
 }
+
+// Percorso principale che accompagna lo chalet verso il villaggio.
+createSnowTrail([
+  [0, -25],
+  [-5, -34],
+  [-13, -43],
+  [-22, -52],
+  [-29, -61],
+  [-24, -70],
+  [-12, -77],
+  [4, -79],
+  [22, -72],
+  [38, -57]
+], 3.6);
+
+// =====================================
+// LANTERNE DEL SENTIERO
+// =====================================
+
+function addTrailLantern(x, z) {
+  const y = terrainHeight(x, z);
+
+  const postMaterial = new THREE.MeshStandardMaterial({
+    color: 0x493326,
+    roughness: 0.9
+  });
+
+  const glowMaterial = new THREE.MeshStandardMaterial({
+    color: 0xffd18a,
+    emissive: 0xffa43d,
+    emissiveIntensity: 1.6,
+    transparent: true,
+    opacity: 0.92
+  });
+
+  const post = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.13, 2.15, 8),
+    postMaterial
+  );
+
+  post.position.set(x, y + 1.08, z);
+  scene.add(post);
+
+  const cap = new THREE.Mesh(
+    new THREE.BoxGeometry(0.55, 0.12, 0.55),
+    postMaterial
+  );
+
+  cap.position.set(x, y + 2.25, z);
+  scene.add(cap);
+
+  const glass = new THREE.Mesh(
+    new THREE.BoxGeometry(0.34, 0.48, 0.34),
+    glowMaterial
+  );
+
+  glass.position.set(x, y + 1.92, z);
+  scene.add(glass);
+
+  const light = new THREE.PointLight(0xffb65c, 1.25, 12);
+  light.position.set(x, y + 1.95, z);
+  scene.add(light);
+}
+
+[
+  [-7, -34],
+  [-17, -47],
+  [-27, -60],
+  [-17, -75],
+  [2, -79],
+  [22, -70],
+  [36, -56]
+].forEach(([x, z]) => addTrailLantern(x, z));
 
 // =====================================
 // NEVE CHE CADE
@@ -1012,10 +1287,6 @@ renderer.domElement.addEventListener('pointercancel', stopLooking);
 // PULSANTE DI INTERAZIONE
 // =====================================
 
-let outsidePosition = new THREE.Vector3();
-let outsideYaw = movement.yaw;
-let outsidePitch = movement.pitch;
-
 const chaletButton = document.createElement('button');
 
 chaletButton.type = 'button';
@@ -1064,24 +1335,37 @@ function setView(yaw, pitch) {
 
 chaletButton.addEventListener('click', () => {
   if (!insideChalet) {
-    outsidePosition.copy(camera.position);
-    outsideYaw = movement.yaw;
-    outsidePitch = movement.pitch;
+    // Salva una posizione esterna sicura davanti all'ingresso.
+    // In questo modo il rientro resta sempre possibile.
+    outsidePosition.copy(exteriorEntrancePoint);
+    outsidePosition.y = terrainHeight(
+      outsidePosition.x,
+      outsidePosition.z
+    ) + 1.7;
 
     interior.visible = true;
     insideChalet = true;
 
-    camera.position.set(0, -98.3, 4.8);
+    // Si entra al centro della stanza e si guarda verso la porta.
+    camera.position.set(0, -98.3, 0.35);
     setView(Math.PI, 0);
 
+    doorTargetAngle = -1.25;
     chaletButton.textContent = 'ESCI DALLO CHALET';
   } else {
     interior.visible = false;
     insideChalet = false;
 
-    camera.position.copy(outsidePosition);
-    setView(outsideYaw, outsidePitch);
+    // Si riappare appena fuori dalla porta.
+    camera.position.copy(exteriorEntrancePoint);
+    camera.position.y = terrainHeight(
+      camera.position.x,
+      camera.position.z
+    ) + 1.7;
 
+    setView(0, 0);
+
+    doorTargetAngle = 0;
     chaletButton.textContent = 'ENTRA NELLO CHALET';
     chaletButton.style.display = 'none';
   }
@@ -1097,16 +1381,24 @@ function updateChaletInteraction() {
   let canInteract = false;
 
   if (insideChalet) {
-    // Il comando di uscita resta sempre disponibile: non può essere perso.
-    canInteract = true;
+    // Il tasto appare soltanto davanti alla porta.
+    const nearInteriorDoor =
+      Math.abs(camera.position.x) < 2.55 &&
+      camera.position.z > 4.35;
+
+    canInteract = nearInteriorDoor;
+
     chaletButton.textContent = 'ESCI DALLO CHALET';
+
+    // La porta si apre quando il giocatore si avvicina.
+    doorTargetAngle = nearInteriorDoor ? -1.25 : 0;
   } else {
     const entranceDistance = Math.hypot(
       camera.position.x - exteriorEntrancePoint.x,
       camera.position.z - exteriorEntrancePoint.z
     );
 
-    canInteract = entranceDistance < 6;
+    canInteract = entranceDistance < 3.0;
     chaletButton.textContent = 'ENTRA NELLO CHALET';
   }
 
@@ -1127,37 +1419,70 @@ function updateMovement(delta) {
   if (keys['KeyD'] || keys['ArrowRight']) right = 1;
 
   const direction = new THREE.Vector3(
-    -Math.sin(movement.yaw), 0, -Math.cos(movement.yaw)
+    -Math.sin(movement.yaw),
+    0,
+    -Math.cos(movement.yaw)
   );
+
   const side = new THREE.Vector3(
-    Math.cos(movement.yaw), 0, -Math.sin(movement.yaw)
+    Math.cos(movement.yaw),
+    0,
+    -Math.sin(movement.yaw)
   );
+
   const velocity = new THREE.Vector3();
+
   velocity.addScaledVector(direction, forward);
   velocity.addScaledVector(side, right);
 
   if (velocity.lengthSq() > 0) {
     velocity.normalize();
+
     const distance = movement.speed * delta;
+
     const nextX = camera.position.x + velocity.x * distance;
     const nextZ = camera.position.z + velocity.z * distance;
 
-    // Dentro la baita nessun mobile ha collider inventati: movimento libero.
     if (insideChalet) {
-      camera.position.x = THREE.MathUtils.clamp(nextX, interiorBounds.minX, interiorBounds.maxX);
-      camera.position.z = THREE.MathUtils.clamp(nextZ, interiorBounds.minZ, interiorBounds.maxZ);
+      camera.position.x = THREE.MathUtils.clamp(
+        nextX,
+        interiorBounds.minX,
+        interiorBounds.maxX
+      );
+
+      camera.position.z = THREE.MathUtils.clamp(
+        nextZ,
+        interiorBounds.minZ,
+        interiorBounds.maxZ
+      );
     } else {
-      if (!isPositionBlocked(nextX, camera.position.z)) camera.position.x = nextX;
-      if (!isPositionBlocked(camera.position.x, nextZ)) camera.position.z = nextZ;
+      if (!isPositionBlocked(nextX, camera.position.z)) {
+        camera.position.x = nextX;
+      }
+
+      if (!isPositionBlocked(camera.position.x, nextZ)) {
+        camera.position.z = nextZ;
+      }
     }
   }
 
   if (insideChalet) {
     camera.position.y = -98.3;
   } else {
-    camera.position.x = THREE.MathUtils.clamp(camera.position.x, -285, 285);
-    camera.position.z = THREE.MathUtils.clamp(camera.position.z, -285, 285);
-    camera.position.y = terrainHeight(camera.position.x, camera.position.z) + 1.7;
+    camera.position.x = THREE.MathUtils.clamp(
+      camera.position.x,
+      -285,
+      285
+    );
+
+    camera.position.z = THREE.MathUtils.clamp(
+      camera.position.z,
+      -285,
+      285
+    );
+
+    camera.position.y =
+      terrainHeight(camera.position.x, camera.position.z) + 1.7;
   }
 }
 
@@ -1173,6 +1498,7 @@ function animate() {
   const delta = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
 
+  // Aggiornamento neve.
   for (const system of snowSystems) {
     const positions = system.particles.geometry.attributes.position;
 
@@ -1199,6 +1525,12 @@ function animate() {
 
   updateMovement(delta);
   updateChaletInteraction();
+
+  // Apertura e chiusura graduale della porta.
+  doorPivot.rotation.y +=
+    (doorTargetAngle - doorPivot.rotation.y) *
+    Math.min(1, delta * 7);
+
   renderer.render(scene, camera);
 }
 
