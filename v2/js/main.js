@@ -438,20 +438,19 @@ glowGeometry.scale.set(65, 65, 1);
 scene.add(glowGeometry);
 
 
-// =====================================
+
+ // =====================================
 // CIELO STELLATO
 // =====================================
 
 const starPositions = [];
-const starSizes = [];
 
 for (let i = 0; i < 1100; i++) {
-  const x = (random() - 0.5) * 650;
-  const y = random() * 190 + 15;
-  const z = -280 - random() * 100;
-
-  starPositions.push(x, y, z);
-  starSizes.push(0.5 + random() * 1.2);
+  starPositions.push(
+    (random() - 0.5) * 650,
+    random() * 190 + 15,
+    -280 - random() * 100
+  );
 }
 
 const starGeometry = new THREE.BufferGeometry();
@@ -461,18 +460,44 @@ starGeometry.setAttribute(
   new THREE.Float32BufferAttribute(starPositions, 3)
 );
 
+// Texture circolare per stelle morbide
+const starCanvas = document.createElement('canvas');
+starCanvas.width = 64;
+starCanvas.height = 64;
+
+const starContext = starCanvas.getContext('2d');
+
+const starGradient = starContext.createRadialGradient(
+  32, 32, 0,
+  32, 32, 30
+);
+
+starGradient.addColorStop(0, 'rgba(255,255,255,1)');
+starGradient.addColorStop(0.25, 'rgba(230,240,255,0.9)');
+starGradient.addColorStop(0.6, 'rgba(200,220,255,0.25)');
+starGradient.addColorStop(1, 'rgba(200,220,255,0)');
+
+starContext.fillStyle = starGradient;
+starContext.fillRect(0, 0, 64, 64);
+
+const starTexture = new THREE.CanvasTexture(starCanvas);
+
 const stars = new THREE.Points(
   starGeometry,
   new THREE.PointsMaterial({
-    color: 0xe4edff,
-    size: 0.9,
+    color: 0xffffff,
+    map: starTexture,
     transparent: true,
-    opacity: 0.8,
-    sizeAttenuation: true
+    alphaTest: 0.01,
+    depthWrite: false,
+    size: 2.2,
+    sizeAttenuation: true,
+    opacity: 0.9
   })
 );
 
 scene.add(stars);
+
 
 // =====================================
 // NEVE CHE CADE
