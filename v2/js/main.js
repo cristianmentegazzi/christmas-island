@@ -9,8 +9,8 @@ const loading = document.getElementById('loading');
 // =====================================
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x071323);
-scene.fog = new THREE.FogExp2(0x071323, 0.0018);
+scene.background = new THREE.Color(0x030916);
+scene.fog = new THREE.FogExp2(0x071323, 0.0012);
 
 const camera = new THREE.PerspectiveCamera(
   70,
@@ -321,30 +321,90 @@ scene.add(trunkMesh);
 for (const mesh of pineMeshes) scene.add(mesh);
 for (const mesh of snowMeshes) scene.add(mesh);
 
+
 // =====================================
 // LUNA
 // =====================================
 
-const moon = new THREE.Mesh(
-  new THREE.SphereGeometry(7, 32, 32),
-  new THREE.MeshBasicMaterial({ color: 0xfff0ce })
+const moonGroup = new THREE.Group();
+
+// Sfera lunare
+const moonGeometry = new THREE.SphereGeometry(9, 48, 48);
+
+const moonMaterial = new THREE.MeshStandardMaterial({
+  color: 0xe9e3d5,
+  roughness: 1,
+  metalness: 0
+});
+
+const moon = new THREE.Mesh(moonGeometry, moonMaterial);
+
+// Posizionata molto lontano, dietro le montagne
+moonGroup.position.set(-55, 105, -390);
+
+moonGroup.add(moon);
+scene.add(moonGroup);
+
+// Luce lunare
+const moonGlow = new THREE.PointLight(
+  0xc4d8ff,
+  450,
+  500,
+  2
 );
 
-moon.position.set(-55, 75, -130);
-scene.add(moon);
+moonGlow.position.set(-55, 105, -370);
+scene.add(moonGlow);
+
+// Alone luminoso della luna
+const glowGeometry = new THREE.Sprite(
+  new THREE.SpriteMaterial({
+    map: (() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = 128;
+
+      const context = canvas.getContext('2d');
+
+      const gradient = context.createRadialGradient(
+        64, 64, 5,
+        64, 64, 64
+      );
+
+      gradient.addColorStop(0, 'rgba(220,230,255,0.28)');
+      gradient.addColorStop(0.35, 'rgba(180,205,255,0.10)');
+      gradient.addColorStop(1, 'rgba(100,140,200,0)');
+
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, 128, 128);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      return texture;
+    })(),
+    transparent: true,
+    depthWrite: false
+  })
+);
+
+glowGeometry.position.copy(moonGroup.position);
+glowGeometry.scale.set(65, 65, 1);
+scene.add(glowGeometry);
+
 
 // =====================================
-// STELLE
+// CIELO STELLATO
 // =====================================
 
 const starPositions = [];
+const starSizes = [];
 
-for (let i = 0; i < 700; i++) {
-  starPositions.push(
-    (random() - 0.5) * 400,
-    random() * 130 + 20,
-    (random() - 0.5) * 400
-  );
+for (let i = 0; i < 1100; i++) {
+  const x = (random() - 0.5) * 650;
+  const y = random() * 190 + 15;
+  const z = -280 - random() * 100;
+
+  starPositions.push(x, y, z);
+  starSizes.push(0.5 + random() * 1.2);
 }
 
 const starGeometry = new THREE.BufferGeometry();
@@ -357,8 +417,11 @@ starGeometry.setAttribute(
 const stars = new THREE.Points(
   starGeometry,
   new THREE.PointsMaterial({
-    color: 0xffffff,
-    size: 0.8
+    color: 0xe4edff,
+    size: 0.9,
+    transparent: true,
+    opacity: 0.8,
+    sizeAttenuation: true
   })
 );
 
