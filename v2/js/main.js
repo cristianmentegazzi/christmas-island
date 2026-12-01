@@ -211,7 +211,17 @@ scene.add(terrain);
  // WINTER CABIN - MODELLO 3D GLB
  // =====================================
 
+const ktx2Loader = new KTX2Loader();
+
+ktx2Loader.setTranscoderPath(
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/'
+);
+
+ktx2Loader.detectSupport(renderer);
+
 const cabinLoader = new GLTFLoader();
+
+cabinLoader.setKTX2Loader(ktx2Loader);
 
 cabinLoader.load(
   new URL('../assets/winter-cabin.glb', import.meta.url).href,
