@@ -321,6 +321,8 @@ function random() {
   return seed / 4294967296;
 }
 
+// POSIZIONI DEGLI ALBERI PER LE COLLISIONI
+const treeColliders = [];
 let placedTrees = 0;
 
 for (let i = 0; i < treeCount; i++) {
@@ -394,6 +396,11 @@ if (distanceFromCabin < 28) continue;
     snowMeshes[layer].setMatrixAt(index, dummy.matrix);
   }
 
+  treeColliders.push({
+  x,
+  z,
+  radius: size * 0.35 + 0.5
+});
   placedTrees++;
 }
 
