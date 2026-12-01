@@ -332,6 +332,12 @@ for (let i = 0; i < treeCount; i++) {
 
   // Lascia libera la zona centrale della vallata
   if (distanceFromCenter < 28) continue;
+  // Mantiene libera l'area intorno allo chalet
+const distanceFromCabin = Math.sqrt(
+  x * x + Math.pow(z + 42, 2)
+);
+
+if (distanceFromCabin < 28) continue;
 
   // Evita le cime più ripide
   if (groundHeight > 22) continue;
