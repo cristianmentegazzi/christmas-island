@@ -4,12 +4,14 @@ import * as THREE from 'three';
 const game = document.getElementById('game');
 const loading = document.getElementById('loading');
 
-// SCENA
+// =====================================
+// SCENA E TELECAMERA
+// =====================================
+
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x071323);
-scene.fog = new THREE.FogExp2(0x071323, 0.0028);
+scene.fog = new THREE.FogExp2(0x071323, 0.0018);
 
-// TELECAMERA
 const camera = new THREE.PerspectiveCamera(
   70,
   window.innerWidth / window.innerHeight,
@@ -19,7 +21,10 @@ const camera = new THREE.PerspectiveCamera(
 
 camera.position.set(0, 3, 12);
 
-// RENDERER
+// =====================================
+// RENDERER OTTIMIZZATO
+// =====================================
+
 const renderer = new THREE.WebGLRenderer({
   antialias: false,
   powerPreference: 'high-performance'
@@ -31,66 +36,92 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 game.appendChild(renderer.domElement);
 
-// ILLUMINAZIONE
+// =====================================
+// ILLUMINAZIONE NOTTURNA
+// =====================================
+
 scene.add(new THREE.AmbientLight(0x9aafd0, 1.25));
 
 const moonLight = new THREE.DirectionalLight(0xd0e0ff, 1.8);
 moonLight.position.set(-50, 90, 40);
 scene.add(moonLight);
 
-// PALETTE DEL TERRENO
-const lowSnow = new THREE.Color(0x829bb5);
-const middleSnow = new THREE.Color(0xc5d5e5);
-const highSnow = new THREE.Color(0xf1f5fa);
+// =====================================
+// MONTAGNE ALPINE
+// =====================================
 
-// MONTAGNE
 const peaks = [
-  [-175, -190, 75, 55],
-  [-105, -225, 95, 48],
-  [-25, -205, 70, 50],
-  [75, -225, 105, 55],
-  [165, -185, 85, 55],
-  [215, -75, 75, 50],
-  [210, 65, 95, 55],
-  [150, 190, 80, 55],
-  [45, 220, 100, 55],
-  [-70, 210, 85, 50],
-  [-175, 160, 95, 55],
-  [-220, 30, 75, 50],
-  [-210, -85, 90, 55]
+  [-175, -190, 110, 65, 1],
+  [-105, -225, 135, 58, 2],
+  [-25, -205, 100, 58, 3],
+  [75, -225, 145, 65, 4],
+  [165, -185, 115, 60, 5],
+  [215, -75, 110, 55, 6],
+  [210, 65, 135, 65, 7],
+  [150, 190, 115, 60, 8],
+  [45, 220, 145, 65, 9],
+  [-70, 210, 115, 58, 10],
+  [-175, 160, 130, 65, 11],
+  [-220, 30, 105, 55, 12],
+  [-210, -85, 125, 60, 13]
 ];
 
-// ALTEZZA DEL TERRENO
 function terrainHeight(x, z) {
   let height = -1.5;
 
-  // Piccole ondulazioni della vallata
+  // Ondulazioni naturali della vallata
   height += Math.sin(x * 0.035) * 1.2;
   height += Math.cos(z * 0.028) * 1.5;
   height += Math.sin((x + z) * 0.018) * 1.3;
+  height += Math.sin(x * 0.11 + z * 0.08) * 0.35;
 
-  // Formazione delle montagne
   let mountainHeight = 0;
 
   for (const peak of peaks) {
     const dx = x - peak[0];
     const dz = z - peak[1];
+
     const distance = Math.sqrt(dx * dx + dz * dz);
+    const angle = Math.atan2(dz, dx);
 
-    const influence = Math.exp(
-      -(distance * distance) / (2 * peak[3] * peak[3])
-    );
+    // Profili irregolari delle montagne
+    const irregularity =
+      1
+      + Math.sin(angle * 5 + peak[4]) * 0.12
+      + Math.sin(angle * 9 + peak[4] * 2) * 0.06
+      + Math.sin(angle * 13 + peak[4]) * 0.025;
 
-    mountainHeight = Math.max(
-      mountainHeight,
-      peak[2] * influence
-    );
+    const radius = peak[3] * irregularity;
+
+    const normalizedDistance = distance / radius;
+
+    if (normalizedDistance < 3.2) {
+      const influence = Math.exp(
+        -Math.pow(normalizedDistance, 1.55)
+      );
+
+      const ridgeNoise =
+        1
+        + Math.sin(x * 0.09 + peak[4]) * 0.025
+        + Math.cos(z * 0.12 + peak[4]) * 0.025;
+
+      const mountain =
+        peak[2] * influence * ridgeNoise;
+
+      mountainHeight = Math.max(
+        mountainHeight,
+        mountain
+      );
+    }
   }
 
   return height + mountainHeight;
 }
 
-// CREAZIONE DEL TERRENO
+// =====================================
+// TERRENO INNEVATO
+// =====================================
+
 const terrainGeometry = new THREE.PlaneGeometry(
   600,
   600,
@@ -100,6 +131,10 @@ const terrainGeometry = new THREE.PlaneGeometry(
 
 const terrainPositions = terrainGeometry.attributes.position;
 const terrainColors = [];
+
+const lowSnow = new THREE.Color(0x8199b3);
+const middleSnow = new THREE.Color(0xc5d5e5);
+const highSnow = new THREE.Color(0xf1f5fa);
 
 for (let i = 0; i < terrainPositions.count; i++) {
   const x = terrainPositions.getX(i);
@@ -119,7 +154,7 @@ for (let i = 0; i < terrainPositions.count; i++) {
   } else {
     color.copy(middleSnow).lerp(
       highSnow,
-      THREE.MathUtils.clamp((height - 5) / 55, 0, 1)
+      THREE.MathUtils.clamp((height - 5) / 65, 0, 1)
     );
   }
 
@@ -134,20 +169,162 @@ terrainGeometry.setAttribute(
 terrainGeometry.rotateX(-Math.PI / 2);
 terrainGeometry.computeVertexNormals();
 
-const terrainMaterial = new THREE.MeshStandardMaterial({
-  vertexColors: true,
-  roughness: 0.96,
-  metalness: 0
-});
-
 const terrain = new THREE.Mesh(
   terrainGeometry,
-  terrainMaterial
+  new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.96
+  })
 );
 
 scene.add(terrain);
 
+// =====================================
+// FORESTA DI ABETI
+// =====================================
+
+const treeCount = 650;
+
+const trunkGeometry = new THREE.CylinderGeometry(
+  0.13,
+  0.2,
+  1,
+  5
+);
+
+const trunkMaterial = new THREE.MeshStandardMaterial({
+  color: 0x493326,
+  roughness: 1
+});
+
+const trunkMesh = new THREE.InstancedMesh(
+  trunkGeometry,
+  trunkMaterial,
+  treeCount
+);
+
+const pineGeometry = new THREE.ConeGeometry(1, 2, 7);
+
+const pineMaterials = [
+  new THREE.MeshStandardMaterial({ color: 0x183e32, roughness: 1 }),
+  new THREE.MeshStandardMaterial({ color: 0x20503d, roughness: 1 }),
+  new THREE.MeshStandardMaterial({ color: 0x294e43, roughness: 1 })
+];
+
+const snowMaterials = [
+  new THREE.MeshStandardMaterial({ color: 0xdce9f2, roughness: 1 }),
+  new THREE.MeshStandardMaterial({ color: 0xc9d9e8, roughness: 1 }),
+  new THREE.MeshStandardMaterial({ color: 0xe9f1f7, roughness: 1 })
+];
+
+const pineMeshes = pineMaterials.map(material =>
+  new THREE.InstancedMesh(pineGeometry, material, treeCount * 3)
+);
+
+const snowMeshes = snowMaterials.map(material =>
+  new THREE.InstancedMesh(pineGeometry, material, treeCount * 3)
+);
+
+const dummy = new THREE.Object3D();
+
+// Generatore casuale ripetibile
+let seed = 123456;
+
+function random() {
+  seed = (seed * 1664525 + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+
+let placedTrees = 0;
+
+for (let i = 0; i < treeCount; i++) {
+  const x = (random() - 0.5) * 260;
+  const z = (random() - 0.5) * 260;
+
+  const distanceFromCenter = Math.sqrt(x * x + z * z);
+  const groundHeight = terrainHeight(x, z);
+
+  // Lascia libera la zona centrale della vallata
+  if (distanceFromCenter < 28) continue;
+
+  // Evita le cime più ripide
+  if (groundHeight > 22) continue;
+
+  const size = 1.5 + random() * 1.8;
+  const rotation = random() * Math.PI * 2;
+
+  // Tronco
+  dummy.position.set(
+    x,
+    groundHeight + size * 0.45,
+    z
+  );
+
+  dummy.rotation.set(0, rotation, 0);
+  dummy.scale.set(size * 0.12, size * 0.9, size * 0.12);
+  dummy.updateMatrix();
+
+  trunkMesh.setMatrixAt(placedTrees, dummy.matrix);
+
+  // Tre livelli di rami
+  for (let layer = 0; layer < 3; layer++) {
+    const index = placedTrees * 3 + layer;
+
+    const layerScale = [0.85, 0.67, 0.48][layer];
+    const layerHeight = [0.9, 1.55, 2.15][layer] * size;
+
+    dummy.position.set(
+      x,
+      groundHeight + layerHeight,
+      z
+    );
+
+    dummy.rotation.set(0, rotation, 0);
+
+    dummy.scale.set(
+      size * layerScale,
+      size * layerScale,
+      size * layerScale
+    );
+
+    dummy.updateMatrix();
+    pineMeshes[layer].setMatrixAt(index, dummy.matrix);
+
+    // Strato di neve sopra i rami
+    dummy.position.y += size * 0.12;
+    dummy.scale.set(
+      size * layerScale * 0.78,
+      size * layerScale * 0.82,
+      size * layerScale * 0.78
+    );
+
+    dummy.updateMatrix();
+    snowMeshes[layer].setMatrixAt(index, dummy.matrix);
+  }
+
+  placedTrees++;
+}
+
+// Aggiunge alla scena soltanto gli alberi effettivamente creati
+trunkMesh.count = placedTrees;
+
+for (const mesh of pineMeshes) {
+  mesh.count = placedTrees * 3;
+}
+
+for (const mesh of snowMeshes) {
+  mesh.count = placedTrees * 3;
+}
+
+scene.add(trunkMesh);
+
+for (const mesh of pineMeshes) scene.add(mesh);
+for (const mesh of snowMeshes) scene.add(mesh);
+
+// =====================================
 // LUNA
+// =====================================
+
 const moon = new THREE.Mesh(
   new THREE.SphereGeometry(7, 32, 32),
   new THREE.MeshBasicMaterial({ color: 0xfff0ce })
@@ -156,14 +333,17 @@ const moon = new THREE.Mesh(
 moon.position.set(-55, 75, -130);
 scene.add(moon);
 
+// =====================================
 // STELLE
+// =====================================
+
 const starPositions = [];
 
 for (let i = 0; i < 700; i++) {
   starPositions.push(
-    (Math.random() - 0.5) * 400,
-    Math.random() * 130 + 20,
-    (Math.random() - 0.5) * 400
+    (random() - 0.5) * 400,
+    random() * 130 + 20,
+    (random() - 0.5) * 400
   );
 }
 
@@ -184,15 +364,18 @@ const stars = new THREE.Points(
 
 scene.add(stars);
 
+// =====================================
 // NEVE CHE CADE
+// =====================================
+
 const snowCount = 1400;
 const snowPositions = [];
 
 for (let i = 0; i < snowCount; i++) {
   snowPositions.push(
-    (Math.random() - 0.5) * 180,
-    Math.random() * 90,
-    (Math.random() - 0.5) * 180
+    (random() - 0.5) * 180,
+    random() * 90,
+    (random() - 0.5) * 180
   );
 }
 
@@ -203,7 +386,7 @@ snowGeometry.setAttribute(
   new THREE.Float32BufferAttribute(snowPositions, 3)
 );
 
-const snow = new THREE.Points(
+const fallingSnow = new THREE.Points(
   snowGeometry,
   new THREE.PointsMaterial({
     color: 0xffffff,
@@ -213,16 +396,19 @@ const snow = new THREE.Points(
   })
 );
 
-scene.add(snow);
+scene.add(fallingSnow);
 
+// =====================================
 // ANIMAZIONE
+// =====================================
+
 const clock = new THREE.Clock();
 
 function animate() {
   requestAnimationFrame(animate);
 
   const delta = Math.min(clock.getDelta(), 0.05);
-  const positions = snow.geometry.attributes.position;
+  const positions = fallingSnow.geometry.attributes.position;
 
   for (let i = 0; i < snowCount; i++) {
     positions.array[i * 3 + 1] -= delta * 3;
@@ -239,7 +425,10 @@ function animate() {
 
 animate();
 
+// =====================================
 // ADATTAMENTO ALLO SCHERMO
+// =====================================
+
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -247,5 +436,8 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// =====================================
 // FINE CARICAMENTO
+// =====================================
+
 loading.style.display = 'none';
