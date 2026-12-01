@@ -12,6 +12,53 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x030916);
 scene.fog = new THREE.FogExp2(0x071323, 0.0012);
 
+ // CIELO NOTTURNO CON GRADIENTE
+const skyGeometry = new THREE.SphereGeometry(900, 32, 24);
+
+const skyMaterial = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  fog: false,
+
+  vertexShader: `
+    varying vec3 vPosition;
+
+    void main() {
+      vPosition = position;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+
+  fragmentShader: `
+    varying vec3 vPosition;
+
+    void main() {
+      float height = normalize(vPosition).y;
+
+      vec3 horizon = vec3(0.12, 0.19, 0.32);
+      vec3 middle = vec3(0.025, 0.055, 0.12);
+      vec3 zenith = vec3(0.004, 0.009, 0.025);
+
+      vec3 color = mix(
+        middle,
+        horizon,
+        smoothstep(-0.15, 0.25, height)
+      );
+
+      color = mix(
+        color,
+        zenith,
+        smoothstep(0.25, 0.85, height)
+      );
+
+      gl_FragColor = vec4(color, 1.0);
+    }
+  `
+});
+
+const sky = new THREE.Mesh(skyGeometry, skyMaterial);
+scene.add(sky);
+
 const camera = new THREE.PerspectiveCamera(
   70,
   window.innerWidth / window.innerHeight,
