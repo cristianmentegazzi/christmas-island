@@ -269,9 +269,11 @@ cabinLoader.load(
  // FORESTA REALISTICA - SNOWY PINE
  // =====================================
 
-const treeCount = 550;
-const treeInstances = [];
-const treeDummy = new THREE.Object3D();
+const treeCount = 220;
+const treeModelURL = new URL(
+  '../assets/snowy-pine.glb',
+  import.meta.url
+).href;
 
 // Generatore casuale ripetibile
 let seed = 123456;
@@ -282,75 +284,56 @@ function random() {
 }
 
 cabinLoader.load(
-  new URL('../assets/snowy-pine.glb', import.meta.url).href,
+  treeModelURL,
 
   (gltf) => {
-    const treeModel = gltf.scene;
-    treeModel.updateMatrixWorld(true);
+    // Conserva la struttura originale del modello
+    const model = gltf.scene;
 
-    // Dimensioni originali del modello
-    const originalBounds = new THREE.Box3().setFromObject(treeModel);
+    model.updateMatrixWorld(true);
+
+    // Calcola le dimensioni originali
+    const originalBounds = new THREE.Box3().setFromObject(model);
     const originalSize = originalBounds.getSize(new THREE.Vector3());
-    const originalCenter = originalBounds.getCenter(new THREE.Vector3());
 
-    // Altezza uniforme degli alberi
+    // Porta tutti gli alberi a circa 8,5 metri di altezza
     const targetHeight = 8.5;
-    const treeScale = targetHeight / originalSize.y;
+    const scale = targetHeight / originalSize.y;
 
-    // Prepara le geometrie per l'istanziamento
-    const sourceMeshes = [];
+    model.scale.setScalar(scale);
+    model.updateMatrixWorld(true);
 
-    treeModel.traverse((object) => {
-      if (!object.isMesh) return;
+    // Centra il modello e allinea la base a Y = 0
+    const bounds = new THREE.Box3().setFromObject(model);
+    const center = bounds.getCenter(new THREE.Vector3());
 
-      const geometry = object.geometry.clone();
+    model.position.x -= center.x;
+    model.position.y -= bounds.min.y;
+    model.position.z -= center.z;
 
-      geometry.applyMatrix4(object.matrixWorld);
-
-      geometry.translate(
-        -originalCenter.x,
-        -originalBounds.min.y,
-        -originalCenter.z
-      );
-
-      geometry.scale(treeScale, treeScale, treeScale);
-      geometry.computeBoundingBox();
-      geometry.computeBoundingSphere();
-
-      sourceMeshes.push({
-        geometry,
-        material: object.material
-      });
-    });
-
-    // Crea una mesh instanziata per ogni parte del modello
-    for (const source of sourceMeshes) {
-      const instances = new THREE.InstancedMesh(
-        source.geometry,
-        source.material,
-        treeCount
-      );
-
-      instances.castShadow = true;
-      instances.receiveShadow = true;
-
-      treeInstances.push(instances);
-      scene.add(instances);
-    }
+    // Gruppo che conserva tutte le parti del modello
+    const treeTemplate = new THREE.Group();
+    treeTemplate.add(model);
 
     let placedTrees = 0;
+    let attempts = 0;
 
-    // Distribuzione degli alberi
-    for (let i = 0; i < treeCount; i++) {
+    // Distribuisce gli alberi nel territorio
+    while (
+      placedTrees < treeCount &&
+      attempts < treeCount * 8
+    ) {
+      attempts++;
+
       const x = (random() - 0.5) * 260;
       const z = (random() - 0.5) * 260;
 
+      // Zona centrale libera
       const distanceFromCenter = Math.sqrt(x * x + z * z);
 
-      // Libera la zona centrale
       if (distanceFromCenter < 28) continue;
 
-      // Libera lo spazio intorno allo chalet
+      // Zona intorno allo chalet libera
       const distanceFromCabin = Math.sqrt(
         x * x + Math.pow(z + 42, 2)
       );
@@ -359,46 +342,35 @@ cabinLoader.load(
 
       const groundHeight = terrainHeight(x, z);
 
-      // Evita le cime più ripide
+      // Evita le zone montuose più ripide
       if (groundHeight > 22) continue;
 
-      const sizeVariation = 0.8 + random() * 0.35;
-      const rotation = random() * Math.PI * 2;
+      // Crea una copia del modello originale
+      const tree = treeTemplate.clone(true);
 
-      treeDummy.position.set(
-  x,
-  groundHeight + 4.25 * sizeVariation,
-  z
-);
-      treeDummy.rotation.set(0, rotation, 0);
+      const variation = 0.8 + random() * 0.35;
 
-      treeDummy.scale.setScalar(
-        sizeVariation
-      );
+      tree.position.set(x, groundHeight, z);
+      tree.rotation.y = random() * Math.PI * 2;
+      tree.scale.setScalar(variation);
 
-      treeDummy.updateMatrix();
+      // Riduce il costo delle ombre sui dispositivi mobili
+      tree.traverse((object) => {
+        if (object.isMesh) {
+          object.castShadow = false;
+          object.receiveShadow = false;
+        }
+      });
 
-      for (const instances of treeInstances) {
-        instances.setMatrixAt(
-          placedTrees,
-          treeDummy.matrix
-        );
-      }
+      scene.add(tree);
 
       placedTrees++;
     }
 
-    // Aggiorna il numero effettivo di alberi
-    for (const instances of treeInstances) {
-      instances.count = placedTrees;
-      instances.instanceMatrix.needsUpdate = true;
-      instances.computeBoundingSphere();
-    }
-
     console.log(
-      'Foresta realistica caricata:',
+      'Foresta caricata:',
       placedTrees,
-      'alberi'
+      'alberi realistici'
     );
   },
 
@@ -411,7 +383,6 @@ cabinLoader.load(
     );
   }
 );
-
 
 // =====================================
 // NEVE CHE CADE - FIOCCHI MORBIDI
