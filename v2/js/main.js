@@ -230,6 +230,7 @@ cabinLoader.load(
 
   (gltf) => {
     const cabinModel = gltf.scene;
+    cabinModel.name = 'ExteriorCabin';
 
     // Calcola le dimensioni originali
     const originalBounds = new THREE.Box3().setFromObject(cabinModel);
@@ -265,6 +266,96 @@ cabinLoader.load(
 );
 
 
+// =====================================
+// CHRISTMAS ISLAND - INTERNO DELLO CHALET
+// =====================================
+
+const interior = new THREE.Group();
+interior.name = 'ChaletInterior';
+interior.visible = false;
+
+// Materiali
+const woodMaterial = new THREE.MeshStandardMaterial({
+  color: 0x68452f,
+  roughness: 0.85
+});
+
+const wallMaterial = new THREE.MeshStandardMaterial({
+  color: 0x9a795d,
+  roughness: 0.9
+});
+
+// Pavimento
+const interiorFloor = new THREE.Mesh(
+  new THREE.BoxGeometry(18, 0.3, 14),
+  woodMaterial
+);
+interiorFloor.position.set(0, 0, 0);
+interior.add(interiorFloor);
+
+// Parete posteriore
+const backWall = new THREE.Mesh(
+  new THREE.BoxGeometry(18, 8, 0.3),
+  wallMaterial
+);
+backWall.position.set(0, 4, -7);
+interior.add(backWall);
+
+// Parete sinistra
+const leftWall = new THREE.Mesh(
+  new THREE.BoxGeometry(0.3, 8, 14),
+  wallMaterial
+);
+leftWall.position.set(-9, 4, 0);
+interior.add(leftWall);
+
+// Parete destra
+const rightWall = new THREE.Mesh(
+  new THREE.BoxGeometry(0.3, 8, 14),
+  wallMaterial
+);
+rightWall.position.set(9, 4, 0);
+interior.add(rightWall);
+
+// Illuminazione calda
+const interiorLight = new THREE.AmbientLight(0xffc98a, 1.5);
+interior.add(interiorLight);
+
+const fireplaceLight = new THREE.PointLight(
+  0xff8a35,
+  5,
+  15
+);
+fireplaceLight.position.set(0, 2.5, -4.5);
+interior.add(fireplaceLight);
+
+// Caricamento camino Vinish
+cabinLoader.load(
+  new URL(
+    '../assets/vinish-christmas/fireplace.glb',
+    import.meta.url
+  ).href,
+
+  (gltf) => {
+    const fireplace = gltf.scene;
+
+    fireplace.scale.setScalar(2);
+    fireplace.position.set(0, 0.15, -5.8);
+
+    interior.add(fireplace);
+
+    console.log('Camino Vinish caricato!');
+  },
+
+  undefined,
+
+  (error) => {
+    console.error('Errore caricamento camino:', error);
+  }
+);
+
+scene.add(interior);
+interior.position.set(0, -100, 0);
 
  // =====================================
  // FORESTA REALISTICA - SNOWY PINE
@@ -750,6 +841,88 @@ renderer.domElement.addEventListener('pointercancel', stopLooking);
 
 // AGGIORNAMENTO DEL MOVIMENTO
 
+let insideChalet = false;
+// =====================================
+// INTERAZIONE CON LO CHALET
+// =====================================
+
+let outsidePosition = new THREE.Vector3();
+
+const chaletButton = document.createElement('button');
+
+chaletButton.textContent = 'ENTRA NELLO CHALET';
+
+chaletButton.style.cssText = `
+  position: fixed;
+  display: none;
+  left: 50%;
+  bottom: 190px;
+  transform: translateX(-50%);
+  z-index: 100;
+  padding: 16px 28px;
+  border: 1px solid rgba(255,255,255,0.7);
+  border-radius: 12px;
+  background: rgba(25,35,48,0.9);
+  color: white;
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  cursor: pointer;
+`;
+
+document.body.appendChild(chaletButton);
+
+// Entrata e uscita
+chaletButton.addEventListener('click', () => {
+
+  if (!insideChalet) {
+
+    // Salva la posizione esterna
+    outsidePosition.copy(camera.position);
+
+    // Mostra l'interno
+    interior.visible = true;
+
+    // Teletrasporto all'interno
+    camera.position.set(0, -98.3, 4);
+
+    insideChalet = true;
+
+    chaletButton.textContent = 'ESCI DALLO CHALET';
+
+  } else {
+
+    // Nasconde l'interno
+    interior.visible = false;
+
+    // Ritorna all'esterno
+    camera.position.copy(outsidePosition);
+
+    insideChalet = false;
+
+    chaletButton.style.display = 'none';
+  }
+});
+
+// Controlla se il giocatore è vicino all'ingresso
+function updateChaletInteraction() {
+
+  if (insideChalet) {
+    chaletButton.style.display = 'block';
+    return;
+  }
+
+  const distance = Math.sqrt(
+    Math.pow(camera.position.x, 2) +
+    Math.pow(camera.position.z + 28, 2)
+  );
+
+  if (distance < 6) {
+    chaletButton.style.display = 'block';
+  } else {
+    chaletButton.style.display = 'none';
+  }
+}
 function updateMovement(delta) {
   let forward = movement.forward;
   let right = movement.right;
@@ -793,10 +966,13 @@ function updateMovement(delta) {
     camera.position.z, -285, 285
   );
 
+ if (insideChalet) {
+  camera.position.y = -98.3;
+} else {
   camera.position.y =
     terrainHeight(camera.position.x, camera.position.z) + 1.7;
 }
-
+}
 
 // =====================================
 // ANIMAZIONE
@@ -839,6 +1015,7 @@ function animate() {
 
   renderer.render(scene, camera);
   updateMovement(delta);
+  updateChaletInteraction();
 }
 
 animate();
