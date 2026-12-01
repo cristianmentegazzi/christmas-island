@@ -1351,17 +1351,33 @@ chaletButton.addEventListener('click', () => {
     setView(Math.PI, 0);
 
     doorTargetAngle = -1.25;
+    chaletButton.style.pointerEvents = 'auto';
+chaletButton.style.zIndex = '999999';
+chaletButton.style.touchAction = 'manipulation';
+
+chaletButton.addEventListener('pointerdown', (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+
+  if (!insideChalet) {
+    // ENTRATA
+    interior.visible = true;
+    insideChalet = true;
+
+    camera.position.set(0, -98.3, 0.35);
+    setView(Math.PI, 0);
+
+    doorTargetAngle = -1.25;
     chaletButton.textContent = 'ESCI DALLO CHALET';
+
   } else {
+    // USCITA
     interior.visible = false;
     insideChalet = false;
 
-    // Si riappare appena fuori dalla porta.
     camera.position.copy(exteriorEntrancePoint);
-    camera.position.y = terrainHeight(
-      camera.position.x,
-      camera.position.z
-    ) + 1.7;
+    camera.position.y =
+      terrainHeight(camera.position.x, camera.position.z) + 1.7;
 
     setView(0, 0);
 
@@ -1372,7 +1388,6 @@ chaletButton.addEventListener('click', () => {
 
   resetMovementInput();
 });
-
 // =====================================
 // CONTROLLO DISTANZA DALLE PORTE
 // =====================================
