@@ -25,7 +25,7 @@ camera.lookAt(0, 5, -30);
 
 // SKYBOX PANORAMICA 360°
 const skyTexture = new THREE.TextureLoader().load(
-new URL('../assets/night-sky.jpg', import.meta.url).href,
+new URL('../assets/night-sky-8k.jpg', import.meta.url).href,
   undefined,
   undefined,
   (error) => console.error('Errore caricamento skybox:', error)
