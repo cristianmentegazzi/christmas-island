@@ -36,6 +36,15 @@ skyTexture.colorSpace = THREE.SRGBColorSpace;
 
 scene.background = skyTexture;
 scene.backgroundIntensity = 0.45;
+// LUNA
+const moonGeometry = new THREE.SphereGeometry(12, 32, 32);
+const moonMaterial = new THREE.MeshBasicMaterial({
+  color: 0xfff2d6
+});
+
+const moon = new THREE.Mesh(moonGeometry, moonMaterial);
+moon.position.set(80, 220, -450);
+scene.add(moon);
 
 // =====================================
 // RENDERER OTTIMIZZATO
