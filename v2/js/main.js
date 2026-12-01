@@ -733,6 +733,7 @@ function animate() {
   }
 
   renderer.render(scene, camera);
+  updateMovement(delta);
 }
 
 animate();
