@@ -12,6 +12,17 @@ const scene = new THREE.Scene();
 
 scene.fog = new THREE.FogExp2(0x071323, 0.0012);
 
+// TELECAMERA IN PRIMA PERSONA
+const camera = new THREE.PerspectiveCamera(
+  70,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  1000
+);
+
+camera.position.set(0, 3, 12);
+camera.lookAt(0, 5, -30);
+
 // SKYBOX PANORAMICA 360°
 const skyTexture = new THREE.TextureLoader().load(
   new URL('../assets/night-sky.png', import.meta.url).href,
