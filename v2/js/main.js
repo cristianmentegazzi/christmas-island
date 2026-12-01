@@ -395,6 +395,124 @@ cabinLoader.load(
 );
 
 // =====================================
+// SENTIERI NATURALI NELLA NEVE
+// =====================================
+
+const forestTrails = [
+  [
+    [0, -27],
+    [5, -12],
+    [12, 4],
+    [8, 22],
+    [18, 42],
+    [12, 65],
+    [25, 88],
+    [35, 112]
+  ],
+  [
+    [12, 4],
+    [-8, 18],
+    [-22, 35],
+    [-35, 55],
+    [-48, 78],
+    [-65, 95]
+  ],
+  [
+    [18, 42],
+    [38, 48],
+    [55, 62],
+    [68, 80],
+    [85, 95]
+  ]
+];
+
+const trailMaterial = new THREE.MeshStandardMaterial({
+  color: 0xa9bdcf,
+  roughness: 1,
+  metalness: 0,
+  transparent: true,
+  opacity: 0.62,
+  depthWrite: false,
+  side: THREE.DoubleSide
+});
+
+function createSnowTrail(points, width = 3.2) {
+  const curve = new THREE.CatmullRomCurve3(
+    points.map(([x, z]) => new THREE.Vector3(x, 0, z)),
+    false,
+    'catmullrom',
+    0.35
+  );
+
+  const segments = 180;
+  const vertices = [];
+  const indices = [];
+
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const point = curve.getPoint(t);
+    const tangent = curve.getTangent(t);
+
+    const perpendicular = new THREE.Vector3(
+      -tangent.z,
+      0,
+      tangent.x
+    ).normalize();
+
+    const variation =
+      0.85 + Math.sin(t * Math.PI * 8) * 0.08;
+
+    const halfWidth = width * variation * 0.5;
+
+    const leftX = point.x + perpendicular.x * halfWidth;
+    const leftZ = point.z + perpendicular.z * halfWidth;
+
+    const rightX = point.x - perpendicular.x * halfWidth;
+    const rightZ = point.z - perpendicular.z * halfWidth;
+
+    const leftY = terrainHeight(leftX, leftZ) + 0.12;
+    const rightY = terrainHeight(rightX, rightZ) + 0.12;
+
+    vertices.push(
+      leftX, leftY, leftZ,
+      rightX, rightY, rightZ
+    );
+
+    if (i < segments) {
+      const current = i * 2;
+
+      indices.push(
+        current, current + 1, current + 2,
+        current + 1, current + 3, current + 2
+      );
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+
+  geometry.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute(vertices, 3)
+  );
+
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+
+  const trail = new THREE.Mesh(
+    geometry,
+    trailMaterial
+  );
+
+  scene.add(trail);
+}
+
+for (const points of forestTrails) {
+  createSnowTrail(points);
+}
+
+console.log('Sentieri innevati caricati!');
+
+// =====================================
 // NEVE CHE CADE - FIOCCHI MORBIDI
 // =====================================
 
