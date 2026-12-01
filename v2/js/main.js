@@ -9,64 +9,21 @@ const loading = document.getElementById('loading');
 // =====================================
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x030916);
+
 scene.fog = new THREE.FogExp2(0x071323, 0.0012);
 
- // CIELO NOTTURNO CON GRADIENTE
-const skyGeometry = new THREE.SphereGeometry(900, 32, 24);
-
-const skyMaterial = new THREE.ShaderMaterial({
-  side: THREE.BackSide,
-  depthWrite: false,
-  fog: false,
-
-  vertexShader: `
-    varying vec3 vPosition;
-
-    void main() {
-      vPosition = position;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-
-  fragmentShader: `
-    varying vec3 vPosition;
-
-    void main() {
-      float height = normalize(vPosition).y;
-
-      vec3 horizon = vec3(0.12, 0.19, 0.32);
-      vec3 middle = vec3(0.025, 0.055, 0.12);
-      vec3 zenith = vec3(0.004, 0.009, 0.025);
-
-      vec3 color = mix(
-        middle,
-        horizon,
-        smoothstep(-0.15, 0.25, height)
-      );
-
-      color = mix(
-        color,
-        zenith,
-        smoothstep(0.25, 0.85, height)
-      );
-
-      gl_FragColor = vec4(color, 1.0);
-    }
-  `
-});
-
-const sky = new THREE.Mesh(skyGeometry, skyMaterial);
-scene.add(sky);
-
-const camera = new THREE.PerspectiveCamera(
-  70,
-  window.innerWidth / window.innerHeight,
-  0.1,
-  1000
+// SKYBOX PANORAMICA 360°
+const skyTexture = new THREE.TextureLoader().load(
+  new URL('../assets/night-sky.png', import.meta.url).href,
+  undefined,
+  undefined,
+  (error) => console.error('Errore caricamento skybox:', error)
 );
 
-camera.position.set(0, 3, 12);
+skyTexture.mapping = THREE.EquirectangularReflectionMapping;
+skyTexture.colorSpace = THREE.SRGBColorSpace;
+
+scene.background = skyTexture;
 
 // =====================================
 // RENDERER OTTIMIZZATO
@@ -367,137 +324,6 @@ scene.add(trunkMesh);
 
 for (const mesh of pineMeshes) scene.add(mesh);
 for (const mesh of snowMeshes) scene.add(mesh);
-
-
-// =====================================
-// LUNA
-// =====================================
-
-const moonGroup = new THREE.Group();
-
-// Sfera lunare
-const moonGeometry = new THREE.SphereGeometry(9, 48, 48);
-
-const moonMaterial = new THREE.MeshStandardMaterial({
-  color: 0xe9e3d5,
-  roughness: 1,
-  metalness: 0
-});
-
-const moon = new THREE.Mesh(moonGeometry, moonMaterial);
-
-// Posizionata molto lontano, dietro le montagne
-moonGroup.position.set(-55, 280, -390);
-
-moonGroup.add(moon);
-scene.add(moonGroup);
-
-// Luce lunare
-const moonGlow = new THREE.PointLight(
-  0xc4d8ff,
-  450,
-  500,
-  2
-);
-
-moonGlow.position.set(-55, 280, -370);
-scene.add(moonGlow);
-
-// Alone luminoso della luna
-const glowGeometry = new THREE.Sprite(
-  new THREE.SpriteMaterial({
-    map: (() => {
-      const canvas = document.createElement('canvas');
-      canvas.width = 128;
-      canvas.height = 128;
-
-      const context = canvas.getContext('2d');
-
-      const gradient = context.createRadialGradient(
-        64, 64, 5,
-        64, 64, 64
-      );
-
-      gradient.addColorStop(0, 'rgba(220,230,255,0.28)');
-      gradient.addColorStop(0.35, 'rgba(180,205,255,0.10)');
-      gradient.addColorStop(1, 'rgba(100,140,200,0)');
-
-      context.fillStyle = gradient;
-      context.fillRect(0, 0, 128, 128);
-
-      const texture = new THREE.CanvasTexture(canvas);
-      return texture;
-    })(),
-    transparent: true,
-    depthWrite: false
-  })
-);
-
-glowGeometry.position.copy(moonGroup.position);
-glowGeometry.scale.set(65, 65, 1);
-scene.add(glowGeometry);
-
-
-
- // =====================================
-// CIELO STELLATO
-// =====================================
-
-const starPositions = [];
-
-for (let i = 0; i < 1100; i++) {
-  starPositions.push(
-    (random() - 0.5) * 650,
-    random() * 190 + 15,
-    -280 - random() * 100
-  );
-}
-
-const starGeometry = new THREE.BufferGeometry();
-
-starGeometry.setAttribute(
-  'position',
-  new THREE.Float32BufferAttribute(starPositions, 3)
-);
-
-// Texture circolare per stelle morbide
-const starCanvas = document.createElement('canvas');
-starCanvas.width = 64;
-starCanvas.height = 64;
-
-const starContext = starCanvas.getContext('2d');
-
-const starGradient = starContext.createRadialGradient(
-  32, 32, 0,
-  32, 32, 30
-);
-
-starGradient.addColorStop(0, 'rgba(255,255,255,1)');
-starGradient.addColorStop(0.25, 'rgba(230,240,255,0.9)');
-starGradient.addColorStop(0.6, 'rgba(200,220,255,0.25)');
-starGradient.addColorStop(1, 'rgba(200,220,255,0)');
-
-starContext.fillStyle = starGradient;
-starContext.fillRect(0, 0, 64, 64);
-
-const starTexture = new THREE.CanvasTexture(starCanvas);
-
-const stars = new THREE.Points(
-  starGeometry,
-  new THREE.PointsMaterial({
-    color: 0xffffff,
-    map: starTexture,
-    transparent: true,
-    alphaTest: 0.01,
-    depthWrite: false,
-    size: 2.2,
-    sizeAttenuation: true,
-    opacity: 0.9
-  })
-);
-
-scene.add(stars);
-
 
 // =====================================
 // NEVE CHE CADE
