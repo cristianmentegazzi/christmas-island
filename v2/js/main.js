@@ -1489,6 +1489,369 @@ chaletButton.style.cssText = `
 
 document.body.appendChild(chaletButton);
 
+// =====================================
+// CALENDARIO DELL'AVVENTO - 24 BIGLIETTINI
+// =====================================
+// Modifica i testi qui sotto: ogni messaggio apparirà nel bigliettino
+// del rispettivo giorno. Il sistema usa la data italiana (Europe/Rome).
+
+const adventMessages = [
+  'Scrivi qui il tuo messaggio del 1 dicembre.',
+  'Scrivi qui il tuo messaggio del 2 dicembre.',
+  'Scrivi qui il tuo messaggio del 3 dicembre.',
+  'Scrivi qui il tuo messaggio del 4 dicembre.',
+  'Scrivi qui il tuo messaggio del 5 dicembre.',
+  'Scrivi qui il tuo messaggio del 6 dicembre.',
+  'Scrivi qui il tuo messaggio del 7 dicembre.',
+  'Scrivi qui il tuo messaggio dell’8 dicembre.',
+  'Scrivi qui il tuo messaggio del 9 dicembre.',
+  'Scrivi qui il tuo messaggio del 10 dicembre.',
+  'Scrivi qui il tuo messaggio dell’11 dicembre.',
+  'Scrivi qui il tuo messaggio del 12 dicembre.',
+  'Scrivi qui il tuo messaggio del 13 dicembre.',
+  'Scrivi qui il tuo messaggio del 14 dicembre.',
+  'Scrivi qui il tuo messaggio del 15 dicembre.',
+  'Scrivi qui il tuo messaggio del 16 dicembre.',
+  'Scrivi qui il tuo messaggio del 17 dicembre.',
+  'Scrivi qui il tuo messaggio del 18 dicembre.',
+  'Scrivi qui il tuo messaggio del 19 dicembre.',
+  'Scrivi qui il tuo messaggio del 20 dicembre.',
+  'Scrivi qui il tuo messaggio del 21 dicembre.',
+  'Scrivi qui il tuo messaggio del 22 dicembre.',
+  'Scrivi qui il tuo messaggio del 23 dicembre.',
+  'Scrivi qui il tuo messaggio della Vigilia di Natale.'
+];
+
+let calendarOpen = false;
+let selectedGiftDay = null;
+let currentCalendarYear = null;
+let openedGiftDays = new Set();
+
+function getItalianDateParts() {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Rome',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(new Date());
+
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+
+  return {
+    year: Number(values.year),
+    month: Number(values.month),
+    day: Number(values.day)
+  };
+}
+
+function loadOpenedGiftDays(year) {
+  currentCalendarYear = year;
+
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem(`christmasIsland.openedGifts.${year}`) || '[]'
+    );
+
+    openedGiftDays = new Set(
+      Array.isArray(saved)
+        ? saved.filter(day => Number.isInteger(day) && day >= 1 && day <= 24)
+        : []
+    );
+  } catch (error) {
+    console.warn('Impossibile leggere i regali già aperti:', error);
+    openedGiftDays = new Set();
+  }
+}
+
+function getUnlockedDay() {
+  const date = getItalianDateParts();
+
+  return date.month === 12
+    ? Math.min(date.day, 24)
+    : (date.month > 12 ? 24 : 0);
+}
+
+const calendarButton = document.createElement('button');
+calendarButton.type = 'button';
+calendarButton.textContent = 'APRI CALENDARIO';
+
+calendarButton.style.cssText = `
+  position: fixed;
+  display: none;
+  left: 50%;
+  bottom: 190px;
+  transform: translateX(-50%);
+  z-index: 1000000;
+  padding: 16px 25px;
+  border: 1px solid rgba(255,224,170,0.9);
+  border-radius: 12px;
+  background: rgba(91,35,34,0.96);
+  color: #fff6e8;
+  font: 700 14px/1.2 Arial, sans-serif;
+  letter-spacing: 1px;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.35);
+`;
+
+document.body.appendChild(calendarButton);
+
+const calendarOverlay = document.createElement('div');
+
+calendarOverlay.style.cssText = `
+  position: fixed;
+  inset: 0;
+  z-index: 1000001;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  box-sizing: border-box;
+  background: rgba(4,10,18,0.82);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #fff4df;
+  touch-action: manipulation;
+`;
+
+document.body.appendChild(calendarOverlay);
+
+const calendarPanel = document.createElement('div');
+
+calendarPanel.style.cssText = `
+  position: relative;
+  width: min(620px, 100%);
+  max-height: min(86vh, 760px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 26px 22px 22px;
+  border: 1px solid rgba(226,190,126,0.75);
+  border-radius: 18px;
+  background: linear-gradient(155deg, #263b3b 0%, #17272b 55%, #3b2525 100%);
+  box-shadow: 0 22px 70px rgba(0,0,0,0.55), inset 0 0 35px rgba(255,218,165,0.06);
+`;
+
+calendarOverlay.appendChild(calendarPanel);
+
+function closeCalendar() {
+  calendarOpen = false;
+  selectedGiftDay = null;
+  calendarOverlay.style.display = 'none';
+  resetMovementInput();
+}
+
+function makeCalendarHeader() {
+  const header = document.createElement('div');
+  header.style.cssText = 'text-align:center; padding: 0 34px 18px;';
+
+  const title = document.createElement('div');
+  title.textContent = 'CHRISTMAS ISLAND';
+  title.style.cssText = 'font: 700 12px Arial,sans-serif; letter-spacing: 3px; color:#e7c68e;';
+
+  const subtitle = document.createElement('h2');
+  subtitle.textContent = 'Calendario dell’Avvento';
+  subtitle.style.cssText = 'font-size: clamp(23px, 5vw, 31px); font-weight: normal; margin: 8px 0 5px;';
+
+  const hint = document.createElement('p');
+  hint.textContent = 'Un piccolo pensiero per ogni giorno di dicembre';
+  hint.style.cssText = 'margin:0; color:#d5c8b3; font: 13px Arial,sans-serif; line-height:1.5;';
+
+  header.append(title, subtitle, hint);
+  return header;
+}
+
+const calendarCloseButton = document.createElement('button');
+calendarCloseButton.type = 'button';
+calendarCloseButton.textContent = '×';
+calendarCloseButton.setAttribute('aria-label', 'Chiudi calendario');
+
+calendarCloseButton.style.cssText = `
+  position:absolute; top:12px; right:14px; width:38px; height:38px;
+  border:1px solid rgba(255,255,255,0.22); border-radius:50%;
+  background:rgba(255,255,255,0.08); color:#fff4df; font:28px Arial;
+  cursor:pointer; touch-action:manipulation;
+`;
+
+calendarCloseButton.addEventListener('pointerdown', event => {
+  event.preventDefault();
+  event.stopPropagation();
+  closeCalendar();
+});
+
+const calendarGrid = document.createElement('div');
+calendarGrid.style.cssText = 'display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px;';
+
+const giftNote = document.createElement('div');
+
+giftNote.style.cssText = `
+  display:none; margin-top:18px; padding:22px 18px;
+  border:1px solid rgba(220,185,126,0.8); border-radius:12px;
+  background:linear-gradient(145deg,#f7e9ca,#e8d4ad);
+  color:#493326; text-align:center; box-shadow:inset 0 0 22px rgba(120,75,35,0.08);
+`;
+
+const noteDay = document.createElement('div');
+noteDay.style.cssText = 'font:700 11px Arial,sans-serif; letter-spacing:2px; color:#956b3c;';
+
+const noteTitle = document.createElement('h3');
+noteTitle.textContent = 'Un pensiero per te';
+noteTitle.style.cssText = 'font-size:25px; font-weight:normal; margin:10px 0 14px;';
+
+const noteMessage = document.createElement('p');
+noteMessage.style.cssText = 'font-size:17px; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; margin:0;';
+
+const noteBackButton = document.createElement('button');
+noteBackButton.type = 'button';
+noteBackButton.textContent = 'TORNA AI REGALI';
+
+noteBackButton.style.cssText = `
+  margin-top:20px; padding:11px 18px; border:0; border-radius:8px;
+  background:#633b32; color:#fff4df; font:700 12px Arial,sans-serif;
+  letter-spacing:1px; cursor:pointer;
+`;
+
+noteBackButton.addEventListener('pointerdown', event => {
+  event.preventDefault();
+  event.stopPropagation();
+  renderCalendarGrid();
+});
+
+giftNote.append(noteDay, noteTitle, noteMessage, noteBackButton);
+
+function openGiftNote(day) {
+  const unlockedDay = getUnlockedDay();
+  if (day > unlockedDay) return;
+
+  selectedGiftDay = day;
+  openedGiftDays.add(day);
+
+  try {
+    localStorage.setItem(
+      `christmasIsland.openedGifts.${currentCalendarYear}`,
+      JSON.stringify([...openedGiftDays].sort((a, b) => a - b))
+    );
+  } catch (error) {
+    console.warn('Impossibile salvare lo stato dei regali:', error);
+  }
+
+  noteDay.textContent = `REGALO NUMERO ${String(day).padStart(2, '0')} · ${day} DICEMBRE`;
+  noteMessage.textContent = adventMessages[day - 1] || 'Questo bigliettino è pronto per il tuo messaggio.';
+
+  calendarGrid.style.display = 'none';
+  giftNote.style.display = 'block';
+}
+
+function renderCalendarGrid() {
+  const date = getItalianDateParts();
+
+  if (currentCalendarYear !== date.year) {
+    loadOpenedGiftDays(date.year);
+  }
+
+  calendarGrid.innerHTML = '';
+  giftNote.style.display = 'none';
+  calendarGrid.style.display = 'grid';
+
+  const unlockedDay = getUnlockedDay();
+
+  for (let day = 1; day <= 24; day++) {
+    const isLocked = day > unlockedDay;
+    const isOpened = openedGiftDays.has(day);
+
+    const giftButton = document.createElement('button');
+    giftButton.type = 'button';
+    giftButton.disabled = isLocked;
+
+    giftButton.style.cssText = `
+      min-width:0; min-height:76px; padding:9px 4px;
+      border:1px solid ${isLocked ? 'rgba(255,255,255,0.13)' : isOpened ? 'rgba(220,190,135,0.65)' : 'rgba(255,224,170,0.95)'};
+      border-radius:10px;
+      background:${isLocked ? 'rgba(255,255,255,0.045)' : isOpened ? 'rgba(190,151,91,0.22)' : 'linear-gradient(145deg,#a84c43,#71352f)'};
+      color:${isLocked ? 'rgba(255,255,255,0.35)' : '#fff3df'};
+      cursor:${isLocked ? 'not-allowed' : 'pointer'};
+      opacity:${isLocked ? '0.72' : '1'};
+      touch-action:manipulation;
+    `;
+
+    const number = document.createElement('span');
+    number.textContent = String(day).padStart(2, '0');
+    number.style.cssText = 'display:block; font:700 24px Georgia,serif;';
+
+    const state = document.createElement('span');
+    state.textContent = isLocked ? 'BLOCCATO' : isOpened ? 'GIÀ APERTO' : 'DA APRIRE';
+    state.style.cssText = 'display:block; margin-top:5px; font:700 9px Arial,sans-serif; letter-spacing:.6px;';
+
+    giftButton.append(number, state);
+
+    if (!isLocked) {
+      giftButton.addEventListener('pointerdown', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        openGiftNote(day);
+      });
+    }
+
+    calendarGrid.appendChild(giftButton);
+  }
+}
+
+function openCalendar() {
+  const date = getItalianDateParts();
+
+  if (currentCalendarYear !== date.year) {
+    loadOpenedGiftDays(date.year);
+  }
+
+  calendarOpen = true;
+  renderCalendarGrid();
+
+  calendarPanel.replaceChildren(
+    makeCalendarHeader(),
+    calendarCloseButton,
+    calendarGrid,
+    giftNote
+  );
+
+  calendarOverlay.style.display = 'flex';
+  resetMovementInput();
+}
+
+calendarButton.addEventListener('pointerdown', event => {
+  event.preventDefault();
+  event.stopPropagation();
+  openCalendar();
+});
+
+calendarOverlay.addEventListener('pointerdown', event => {
+  if (event.target === calendarOverlay) {
+    closeCalendar();
+  }
+});
+
+window.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && calendarOpen) {
+    closeCalendar();
+  }
+});
+
+// Controllo iniziale dell'anno: ogni anno ha il proprio stato di apertura.
+loadOpenedGiftDays(getItalianDateParts().year);
+
+// Se il calendario resta aperto durante la notte, aggiorna gli sblocchi
+// automaticamente: il nuovo regalo compare allo scoccare della mezzanotte italiana.
+setInterval(() => {
+  if (!calendarOpen || giftNote.style.display === 'block') return;
+
+  const year = getItalianDateParts().year;
+
+  if (currentCalendarYear !== year) {
+    loadOpenedGiftDays(year);
+  }
+
+  renderCalendarGrid();
+}, 30000);
+
 function resetMovementInput() {
   movement.forward = 0;
   movement.right = 0;
@@ -1540,12 +1903,16 @@ chaletButton.addEventListener('pointerdown', (event) => {
     doorTargetAngle = 0;
     chaletButton.textContent = 'ENTRA NELLO CHALET';
     chaletButton.style.display = 'none';
+    calendarButton.style.display = 'none';
+
+    if (calendarOpen) {
+      closeCalendar();
+    }
   }
 
   resetMovementInput();
 });
 
-// =====================================
 // =====================================
 // CONTROLLO DISTANZA DALLE PORTE
 // =====================================
@@ -1576,6 +1943,17 @@ function updateChaletInteraction() {
   }
 
   chaletButton.style.display = canInteract ? 'block' : 'none';
+
+  // Il calendario si attiva avvicinandosi al gruppo dei regali sotto l'albero.
+  const giftAreaDistance = Math.hypot(
+    camera.position.x - (-5.05),
+    camera.position.z - (-1.55)
+  );
+
+  const nearGiftArea = insideChalet && giftAreaDistance < 3.4;
+
+  calendarButton.style.display =
+    nearGiftArea && !calendarOpen ? 'block' : 'none';
 }
 
 // =====================================
@@ -1583,6 +1961,12 @@ function updateChaletInteraction() {
 // =====================================
 
 function updateMovement(delta) {
+  if (calendarOpen) {
+    movement.forward = 0;
+    movement.right = 0;
+    return;
+  }
+
   let forward = movement.forward;
   let right = movement.right;
 
