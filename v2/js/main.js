@@ -340,7 +340,7 @@ const moonMaterial = new THREE.MeshStandardMaterial({
 const moon = new THREE.Mesh(moonGeometry, moonMaterial);
 
 // Posizionata molto lontano, dietro le montagne
-moonGroup.position.set(-55, 105, -390);
+moonGroup.position.set(-55, 280, -390);
 
 moonGroup.add(moon);
 scene.add(moonGroup);
@@ -353,7 +353,7 @@ const moonGlow = new THREE.PointLight(
   2
 );
 
-moonGlow.position.set(-55, 105, -370);
+moonGlow.position.set(-55, 280, -370);
 scene.add(moonGlow);
 
 // Alone luminoso della luna
