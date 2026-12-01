@@ -1496,8 +1496,8 @@ document.body.appendChild(chaletButton);
 // del rispettivo giorno. Il sistema usa la data italiana (Europe/Rome).
 
 const adventMessages = [
-  'Scrivi qui il tuo messaggio del 1 dicembre.',
-  'Scrivi qui il tuo messaggio del 2 dicembre.',
+  'ecco qua il tuo super calendario e buon terzo avvento insieme, sei bellissima🩵',
+  'risolvi questi 3 calcoli e mettili in ordine 2000+24=? 3*5=? 6*2=?',
   'Scrivi qui il tuo messaggio del 3 dicembre.',
   'Scrivi qui il tuo messaggio del 4 dicembre.',
   'Scrivi qui il tuo messaggio del 5 dicembre.',
