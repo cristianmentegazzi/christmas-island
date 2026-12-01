@@ -346,39 +346,79 @@ scene.add(trunkMesh);
 for (const mesh of pineMeshes) scene.add(mesh);
 for (const mesh of snowMeshes) scene.add(mesh);
 
+
 // =====================================
-// NEVE CHE CADE
+// NEVE CHE CADE - FIOCCHI MORBIDI
 // =====================================
 
-const snowCount = 1400;
-const snowPositions = [];
+const snowTextureCanvas = document.createElement('canvas');
+snowTextureCanvas.width = 64;
+snowTextureCanvas.height = 64;
 
-for (let i = 0; i < snowCount; i++) {
-  snowPositions.push(
-    (random() - 0.5) * 180,
-    random() * 90,
-    (random() - 0.5) * 180
+const snowContext = snowTextureCanvas.getContext('2d');
+
+const snowGradient = snowContext.createRadialGradient(
+  32, 32, 1,
+  32, 32, 31
+);
+
+snowGradient.addColorStop(0, 'rgba(255,255,255,1)');
+snowGradient.addColorStop(0.35, 'rgba(255,255,255,0.9)');
+snowGradient.addColorStop(0.7, 'rgba(255,255,255,0.3)');
+snowGradient.addColorStop(1, 'rgba(255,255,255,0)');
+
+snowContext.fillStyle = snowGradient;
+snowContext.fillRect(0, 0, 64, 64);
+
+const snowTexture = new THREE.CanvasTexture(snowTextureCanvas);
+
+const snowSystems = [];
+
+const snowLayers = [
+  { count: 450, size: 0.65, speed: 1.5 },
+  { count: 400, size: 1.0, speed: 2.2 },
+  { count: 250, size: 1.5, speed: 2.8 }
+];
+
+for (const layer of snowLayers) {
+  const positions = [];
+
+  for (let i = 0; i < layer.count; i++) {
+    positions.push(
+      (random() - 0.5) * 180,
+      random() * 90,
+      (random() - 0.5) * 180
+    );
+  }
+
+  const geometry = new THREE.BufferGeometry();
+
+  geometry.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute(positions, 3)
   );
-}
 
-const snowGeometry = new THREE.BufferGeometry();
-
-snowGeometry.setAttribute(
-  'position',
-  new THREE.Float32BufferAttribute(snowPositions, 3)
-);
-
-const fallingSnow = new THREE.Points(
-  snowGeometry,
-  new THREE.PointsMaterial({
+  const material = new THREE.PointsMaterial({
     color: 0xffffff,
-    size: 0.35,
+    size: layer.size,
+    map: snowTexture,
     transparent: true,
-    opacity: 0.85
-  })
-);
+    opacity: 0.8,
+    alphaTest: 0.01,
+    depthWrite: false,
+    sizeAttenuation: true
+  });
 
-scene.add(fallingSnow);
+  const particles = new THREE.Points(geometry, material);
+
+  scene.add(particles);
+
+  snowSystems.push({
+    particles,
+    count: layer.count,
+    speed: layer.speed
+  });
+}
 
 // =====================================
 // ANIMAZIONE
@@ -390,17 +430,34 @@ function animate() {
   requestAnimationFrame(animate);
 
   const delta = Math.min(clock.getDelta(), 0.05);
-  const positions = fallingSnow.geometry.attributes.position;
+  const elapsed = clock.elapsedTime;
 
-  for (let i = 0; i < snowCount; i++) {
-    positions.array[i * 3 + 1] -= delta * 3;
+  for (const system of snowSystems) {
+    const positions = system.particles.geometry.attributes.position;
 
-    if (positions.array[i * 3 + 1] < 0) {
-      positions.array[i * 3 + 1] = 90;
+    for (let i = 0; i < system.count; i++) {
+      const index = i * 3;
+
+      // Caduta verticale
+      positions.array[index + 1] -= system.speed * delta;
+
+      // Leggero movimento del vento
+      positions.array[index] +=
+        Math.sin(elapsed * 0.7 + i * 0.15) * delta * 0.45;
+
+      positions.array[index + 2] +=
+        Math.cos(elapsed * 0.5 + i * 0.12) * delta * 0.3;
+
+      // Ricomincia dall'alto quando raggiunge il terreno
+      if (positions.array[index + 1] < 0) {
+        positions.array[index + 1] = 90;
+        positions.array[index] = (random() - 0.5) * 180;
+        positions.array[index + 2] = (random() - 0.5) * 180;
+      }
     }
-  }
 
-  positions.needsUpdate = true;
+    positions.needsUpdate = true;
+  }
 
   renderer.render(scene, camera);
 }
