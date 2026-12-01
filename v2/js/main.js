@@ -265,11 +265,14 @@ cabinLoader.load(
 );
 
 
+
  // =====================================
  // FORESTA REALISTICA - SNOWY PINE
  // =====================================
 
-const treeCount = 220;
+const treeCount = 420;
+const treeColliders = [];
+
 const treeModelURL = new URL(
   '../assets/snowy-pine.glb',
   import.meta.url
@@ -287,23 +290,22 @@ cabinLoader.load(
   treeModelURL,
 
   (gltf) => {
-    // Conserva la struttura originale del modello
     const model = gltf.scene;
 
     model.updateMatrixWorld(true);
 
-    // Calcola le dimensioni originali
+    // Dimensioni originali del modello
     const originalBounds = new THREE.Box3().setFromObject(model);
     const originalSize = originalBounds.getSize(new THREE.Vector3());
 
-    // Porta tutti gli alberi a circa 8,5 metri di altezza
+    // Altezza degli alberi
     const targetHeight = 8.5;
     const scale = targetHeight / originalSize.y;
 
     model.scale.setScalar(scale);
     model.updateMatrixWorld(true);
 
-    // Centra il modello e allinea la base a Y = 0
+    // Centra il modello e allinea la base
     const bounds = new THREE.Box3().setFromObject(model);
     const center = bounds.getCenter(new THREE.Vector3());
 
@@ -311,29 +313,29 @@ cabinLoader.load(
     model.position.y -= bounds.min.y;
     model.position.z -= center.z;
 
-    // Gruppo che conserva tutte le parti del modello
+    // Modello originale da duplicare
     const treeTemplate = new THREE.Group();
     treeTemplate.add(model);
 
     let placedTrees = 0;
     let attempts = 0;
 
-    // Distribuisce gli alberi nel territorio
+    // Distribuzione degli alberi
     while (
       placedTrees < treeCount &&
       attempts < treeCount * 8
     ) {
       attempts++;
 
-      const x = (random() - 0.5) * 260;
-      const z = (random() - 0.5) * 260;
+      const x = (random() - 0.5) * 280;
+      const z = (random() - 0.5) * 280;
 
-      // Zona centrale libera
+      // Zona centrale più libera
       const distanceFromCenter = Math.sqrt(x * x + z * z);
 
-      if (distanceFromCenter < 28) continue;
+      if (distanceFromCenter < 24) continue;
 
-      // Zona intorno allo chalet libera
+      // Spazio libero intorno allo chalet
       const distanceFromCabin = Math.sqrt(
         x * x + Math.pow(z + 42, 2)
       );
@@ -342,19 +344,20 @@ cabinLoader.load(
 
       const groundHeight = terrainHeight(x, z);
 
-      // Evita le zone montuose più ripide
+      // Evita le cime più ripide
       if (groundHeight > 22) continue;
 
-      // Crea una copia del modello originale
+      // Variazioni naturali
+      const variation = 0.8 + random() * 0.35;
+      const rotation = random() * Math.PI * 2;
+
       const tree = treeTemplate.clone(true);
 
-      const variation = 0.8 + random() * 0.35;
-
       tree.position.set(x, groundHeight, z);
-      tree.rotation.y = random() * Math.PI * 2;
+      tree.rotation.y = rotation;
       tree.scale.setScalar(variation);
 
-      // Riduce il costo delle ombre sui dispositivi mobili
+      // Ottimizzazione per dispositivi mobili
       tree.traverse((object) => {
         if (object.isMesh) {
           object.castShadow = false;
@@ -364,13 +367,20 @@ cabinLoader.load(
 
       scene.add(tree);
 
+      // Collisione con il tronco
+      treeColliders.push({
+        x: x,
+        z: z,
+        radius: 1.8 * variation
+      });
+
       placedTrees++;
     }
 
     console.log(
       'Foresta caricata:',
       placedTrees,
-      'alberi realistici'
+      'alberi'
     );
   },
 
