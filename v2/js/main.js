@@ -7,37 +7,24 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 const game = document.getElementById('game');
 const loading = document.getElementById('loading');
 
-// =====================================
-// SCENA E TELECAMERA
-// =====================================
-
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x071323, 0.0012);
 
-const camera = new THREE.PerspectiveCamera(
-  70,
-  window.innerWidth / window.innerHeight,
-  0.1,
-  1000
-);
-
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 1000);
 camera.position.set(0, 3, 12);
 camera.lookAt(0, 5, -30);
 
-// SKYBOX
 const skyTexture = new THREE.TextureLoader().load(
   new URL('../assets/night-sky-8k.jpg', import.meta.url).href,
   undefined,
   undefined,
   (error) => console.error('Errore caricamento skybox:', error)
 );
-
 skyTexture.mapping = THREE.EquirectangularReflectionMapping;
 skyTexture.colorSpace = THREE.SRGBColorSpace;
 scene.background = skyTexture;
 scene.backgroundIntensity = 0.45;
 
-// LUNA
 const moon = new THREE.Mesh(
   new THREE.SphereGeometry(12, 32, 32),
   new THREE.MeshBasicMaterial({ color: 0xfff2d6 })
@@ -45,33 +32,20 @@ const moon = new THREE.Mesh(
 moon.position.set(80, 220, -450);
 scene.add(moon);
 
-// =====================================
-// RENDERER
-// =====================================
-
 const renderer = new THREE.WebGLRenderer({
   antialias: false,
   powerPreference: 'high-performance'
 });
-
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 game.appendChild(renderer.domElement);
-
-// =====================================
-// ILLUMINAZIONE ESTERNA
-// =====================================
 
 scene.add(new THREE.AmbientLight(0x9aafd0, 1.25));
 
 const moonLight = new THREE.DirectionalLight(0xd0e0ff, 1.8);
 moonLight.position.set(-50, 90, 40);
 scene.add(moonLight);
-
-// =====================================
-// MONTAGNE
-// =====================================
 
 const peaks = [
   [-175, -190, 110, 65, 1],
@@ -92,9 +66,6 @@ const peaks = [
 // =====================================
 // TERRENO E PIAZZOLE
 // =====================================
-
-// Le piazzole evitano che gli edifici grandi si trovino
-// su superfici troppo inclinate o irregolari.
 
 const terrainPads = [
   { x: 0, z: -42, radius: 17, inner: 11 },
@@ -122,7 +93,6 @@ function smoothBlend(a, b, t) {
 
 function rawTerrainHeight(x, z) {
   let height = -1.5;
-
   height += Math.sin(x * 0.035) * 1.2;
   height += Math.cos(z * 0.028) * 1.5;
   height += Math.sin((x + z) * 0.018) * 1.3;
@@ -146,17 +116,16 @@ function rawTerrainHeight(x, z) {
     const normalizedDistance = distance / radius;
 
     if (normalizedDistance < 3.2) {
-      const influence = Math.exp(
-        -Math.pow(normalizedDistance, 1.55)
-      );
-
+      const influence = Math.exp(-Math.pow(normalizedDistance, 1.55));
       const ridgeNoise =
         1
         + Math.sin(x * 0.09 + peak[4]) * 0.025
         + Math.cos(z * 0.12 + peak[4]) * 0.025;
 
-      const mountain = peak[2] * influence * ridgeNoise;
-      mountainHeight = Math.max(mountainHeight, mountain);
+      mountainHeight = Math.max(
+        mountainHeight,
+        peak[2] * influence * ridgeNoise
+      );
     }
   }
 
@@ -169,20 +138,16 @@ function terrainHeight(x, z) {
 
   for (const pad of terrainPads) {
     const distance = Math.hypot(x - pad.x, z - pad.z);
-
     if (distance >= pad.radius) continue;
 
     const anchorHeight = rawTerrainHeight(pad.x, pad.z);
-
     const blend = smoothBlend(
       anchorHeight,
       naturalHeight,
       (distance - pad.inner) / (pad.radius - pad.inner)
     );
 
-    adjustedHeight = distance <= pad.inner
-      ? anchorHeight
-      : blend;
+    adjustedHeight = distance <= pad.inner ? anchorHeight : blend;
   }
 
   return adjustedHeight;
@@ -228,7 +193,6 @@ terrainGeometry.setAttribute(
   'color',
   new THREE.Float32BufferAttribute(terrainColors, 3)
 );
-
 terrainGeometry.rotateX(-Math.PI / 2);
 terrainGeometry.computeVertexNormals();
 
@@ -239,7 +203,6 @@ const terrain = new THREE.Mesh(
     roughness: 0.96
   })
 );
-
 scene.add(terrain);
 
 // =====================================
@@ -247,11 +210,9 @@ scene.add(terrain);
 // =====================================
 
 const ktx2Loader = new KTX2Loader();
-
 ktx2Loader.setTranscoderPath(
   'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/'
 );
-
 ktx2Loader.detectSupport(renderer);
 
 const cabinLoader = new GLTFLoader();
@@ -272,22 +233,11 @@ let insideChalet = false;
 const exteriorEntrancePoint = new THREE.Vector3(0, 0, -28);
 
 function addRectCollider(list, minX, maxX, minZ, maxZ) {
-  list.push({
-    type: 'rect',
-    minX,
-    maxX,
-    minZ,
-    maxZ
-  });
+  list.push({ type: 'rect', minX, maxX, minZ, maxZ });
 }
 
 function addCircleCollider(list, x, z, radius) {
-  list.push({
-    type: 'circle',
-    x,
-    z,
-    radius
-  });
+  list.push({ type: 'circle', x, z, radius });
 }
 
 function collidesWith(list, x, z) {
@@ -298,9 +248,7 @@ function collidesWith(list, x, z) {
         x - playerRadius < obstacle.maxX &&
         z + playerRadius > obstacle.minZ &&
         z - playerRadius < obstacle.maxZ
-      ) {
-        return true;
-      }
+      ) return true;
     }
 
     if (obstacle.type === 'circle') {
@@ -342,7 +290,6 @@ cabinLoader.load(
 
     const targetWidth = 18;
     const scale = targetWidth / originalSize.x;
-
     cabinModel.scale.setScalar(scale);
 
     const bounds = new THREE.Box3().setFromObject(cabinModel);
@@ -484,6 +431,10 @@ interiorBox('InteriorFrontLeft', 7.1, 8, 0.3, interiorWall, -5.45, 4, 7);
 interiorBox('InteriorFrontRight', 7.1, 8, 0.3, interiorWall, 5.45, 4, 7);
 interiorBox('InteriorDoorHeader', 3.9, 0.45, 0.38, interiorDarkWood, 0, 6.05, 7);
 
+// Parete continua sopra l'architrave: chiude il vuoto sopra la porta.
+interiorBox('InteriorFrontUpperWall', 18, 1.72, 0.32, interiorWall, 0, 7.14, 7);
+interiorBox('InteriorFrontUpperTrim', 18, 0.16, 0.42, interiorDarkWood, 0, 6.34, 6.96);
+
 interiorBox('InteriorDoorJambLeft', 0.22, 6.0, 0.42, interiorDarkWood, -1.98, 3.0, 6.88);
 interiorBox('InteriorDoorJambRight', 0.22, 6.0, 0.42, interiorDarkWood, 1.98, 3.0, 6.88);
 interiorBox('InteriorDoorThreshold', 4.0, 0.16, 0.75, interiorDarkWood, 0, 0.05, 6.88);
@@ -619,19 +570,33 @@ const shelfWood = new THREE.MeshStandardMaterial({
   roughness: 0.88
 });
 
-for (const y of [2.35, 3.45, 4.55]) {
-  interiorBox('WallShelf', 0.82, 0.13, 2.25, shelfWood, -8.38, y, -0.15);
+// Mensole sfalsate, con supporti visibili.
+for (const shelf of [
+  { y: 2.55, z: -3.55, length: 2.6 },
+  { y: 3.72, z: -0.15, length: 2.2 },
+  { y: 2.75, z: 3.05, length: 1.8 }
+]) {
+  interiorBox(
+    'WallShelf',
+    0.72,
+    0.14,
+    shelf.length,
+    shelfWood,
+    -8.38,
+    shelf.y,
+    shelf.z
+  );
 
-  for (const z of [-1.0, 0.7]) {
+  for (const offset of [-shelf.length * 0.32, shelf.length * 0.32]) {
     interiorBox(
       'ShelfBracket',
-      0.48,
+      0.42,
       0.12,
       0.12,
       interiorDarkWood,
-      -8.58,
-      y - 0.19,
-      z
+      -8.60,
+      shelf.y - 0.20,
+      shelf.z + offset
     );
   }
 }
@@ -669,7 +634,6 @@ function loadInteriorGLB(folder, file, position, targetHeight, rotationY = 0) {
 
       const scale = targetHeight / Math.max(initialSize.y, 0.001);
       model.scale.setScalar(scale);
-
       model.updateMatrixWorld(true);
 
       const fittedBounds = new THREE.Box3().setFromObject(model);
@@ -697,29 +661,43 @@ function loadInteriorGLB(folder, file, position, targetHeight, rotationY = 0) {
   );
 }
 
-// CAMINO E ALBERO
-loadInteriorGLB('winter-holiday', 'cosy-holiday-fireplace.glb', [0, 0, -5.55], 3.35);
-loadInteriorGLB('winter-holiday', 'decorated-christmas-tree.glb', [-5.9, 0, -3.7], 4.65);
+// =====================================
+// DISPOSIZIONE NATURALE DEGLI OGGETTI
+// =====================================
 
-// REGALI
-loadInteriorGLB('vinish-christmas', 'gift-boxes.glb', [-5.0, 0, -0.55], 1.35);
+// Camino Vinish, centrato sulla parete di fondo.
+loadInteriorGLB('vinish-christmas', 'fireplace.glb', [0, 0, -5.82], 2.85);
 
-// ANGOLO LABORATORIO E DOLCI
-loadInteriorGLB('winter-holiday', 'toy-workshop-bench.glb', [6.45, 0, -1.65], 2.35, Math.PI / 2);
-loadInteriorGLB('winter-holiday', 'holiday-treats-set.glb', [4.8, 0, 2.0], 1.2);
+// Albero Vinish, nell'angolo sinistro sul fondo.
+loadInteriorGLB('vinish-christmas', 'christmas-tree.glb', [-5.65, 0, -3.95], 4.25);
 
-// DECORAZIONI
-loadInteriorGLB('winter-holiday', 'low-poly-holiday-decorations.glb', [-3.2, 0, 2.2], 1.35);
+// Regali già presenti, raccolti ai piedi dell'albero.
+loadInteriorGLB('vinish-christmas', 'gift-boxes.glb', [-5.05, 0, -1.55], 1.12);
 
-// OGGETTI SULLE MENSOLE
-loadInteriorGLB('vinish-christmas', 'ornaments.glb', [-8.05, 2.48, -0.15], 0.62, Math.PI / 2);
-loadInteriorGLB('vinish-christmas', 'snow-globe.glb', [-8.05, 3.58, -0.45], 0.58, Math.PI / 2);
-loadInteriorGLB('vinish-christmas', 'gingerbread-house.glb', [-8.05, 4.68, 0.45], 0.72, Math.PI / 2);
+// Banco del laboratorio sul lato destro.
+loadInteriorGLB('winter-holiday', 'toy-workshop-bench.glb', [6.45, 0, -2.05], 1.85, Math.PI / 2);
+loadInteriorGLB('winter-holiday', 'holiday-treats-set.glb', [6.35, 0, 1.05], 0.88);
 
-// ALTRI DETTAGLI
-loadInteriorGLB('vinish-christmas', 'stocking.glb', [-2.5, 2.7, -6.78], 0.78);
-loadInteriorGLB('vinish-christmas', 'candy-canes.glb', [5.5, 0, 3.2], 0.85);
+// Ghirlanda centrale e calze appese alla parete di fondo.
+loadInteriorGLB('vinish-christmas', 'wreath.glb', [0, 5.05, -6.76], 1.45);
+loadInteriorGLB('vinish-christmas', 'stocking.glb', [-3.45, 4.25, -6.76], 0.92);
+loadInteriorGLB('vinish-christmas', 'stocking.glb', [-1.85, 4.05, -6.76], 0.82);
+loadInteriorGLB('vinish-christmas', 'stocking.glb', [1.85, 4.05, -6.76], 0.82);
+loadInteriorGLB('vinish-christmas', 'stocking.glb', [3.45, 4.25, -6.76], 0.92);
 
+// Ghirlande sulle pareti laterali.
+loadInteriorGLB('vinish-christmas', 'wreath.glb', [-8.72, 5.05, -3.1], 1.05, Math.PI / 2);
+loadInteriorGLB('vinish-christmas', 'wreath.glb', [8.72, 5.05, -3.1], 1.05, -Math.PI / 2);
+
+// Oggetti piccoli sulle mensole.
+loadInteriorGLB('vinish-christmas', 'ornaments.glb', [-8.02, 2.62, -3.55], 0.48, Math.PI / 2);
+loadInteriorGLB('vinish-christmas', 'snow-globe.glb', [-8.02, 3.80, -0.15], 0.48, Math.PI / 2);
+loadInteriorGLB('vinish-christmas', 'gingerbread-house.glb', [-8.02, 2.82, 3.05], 0.58, Math.PI / 2);
+
+// Dettaglio sul piano del banco.
+loadInteriorGLB('vinish-christmas', 'candy-canes.glb', [6.25, 1.02, 1.05], 0.48);
+
+// Posizione dell'interno.
 interior.position.set(0, -100, 0);
 scene.add(interior);
 
@@ -753,7 +731,6 @@ cabinLoader.load(
 
   (gltf) => {
     const model = gltf.scene;
-
     model.updateMatrixWorld(true);
 
     const originalBounds = new THREE.Box3().setFromObject(model);
@@ -778,22 +755,17 @@ cabinLoader.load(
     let placedTrees = 0;
     let attempts = 0;
 
-    while (
-      placedTrees < treeCount &&
-      attempts < treeCount * 8
-    ) {
+    while (placedTrees < treeCount && attempts < treeCount * 8) {
       attempts++;
 
       const x = (random() - 0.5) * 280;
       const z = (random() - 0.5) * 280;
 
-      const distanceFromCenter = Math.sqrt(x * x + z * z);
-      if (distanceFromCenter < 24) continue;
+      if (Math.sqrt(x * x + z * z) < 24) continue;
 
       const distanceFromCabin = Math.sqrt(
         x * x + Math.pow(z + 42, 2)
       );
-
       if (distanceFromCabin < 28) continue;
 
       const villageClearings = [
@@ -819,7 +791,6 @@ cabinLoader.load(
       const rotation = random() * Math.PI * 2;
 
       const tree = treeTemplate.clone(true);
-
       tree.position.set(x, groundHeight, z);
       tree.rotation.y = rotation;
       tree.scale.setScalar(variation);
@@ -833,13 +804,7 @@ cabinLoader.load(
 
       scene.add(tree);
 
-      addCircleCollider(
-        treeColliders,
-        x,
-        z,
-        1.8 * variation
-      );
-
+      addCircleCollider(treeColliders, x, z, 1.8 * variation);
       placedTrees++;
     }
 
@@ -869,7 +834,6 @@ function loadExteriorLandmark(file, x, z, targetFootprint, rotationY = 0) {
 
       const bounds = new THREE.Box3().setFromObject(model);
       const size = bounds.getSize(new THREE.Vector3());
-
       const footprint = Math.max(size.x, size.z, 0.001);
 
       model.scale.setScalar(targetFootprint / footprint);
@@ -900,23 +864,13 @@ function loadExteriorLandmark(file, x, z, targetFootprint, rotationY = 0) {
   );
 }
 
-// AREA MERCATINO E VILLAGGIO
 loadExteriorLandmark('winter-market-stall.glb', -34, -60, 13, 0.15);
 loadExteriorLandmark('hot-cocoa-stand.glb', -18, -72, 10, -0.2);
 loadExteriorLandmark('snowy-town-corner.glb', 8, -78, 17, Math.PI);
 loadExteriorLandmark('low-poly-ice-rink.glb', 38, -57, 22, 0.2);
-
-// ALTRE AREE TEMATICHE
 loadExteriorLandmark('snowball-fort.glb', 34, -22, 13, -0.3);
 loadExteriorLandmark('snowy-igloo-camp.glb', -42, -25, 14, 0.5);
 loadExteriorLandmark('ice-palace-gate.glb', 0, -112, 19, 0);
-
-// =====================================
-// NUOVI ELEMENTI AMBIENTALI
-// =====================================
-
-// Piccoli gruppi di elementi vicino alle strutture,
-// così non sembrano oggetti isolati nel paesaggio.
 
 loadExteriorLandmark('low-poly-reindeer.glb', -26, -53, 4.8, -0.35);
 loadExteriorLandmark('wooden-winter-sled.glb', -13, -51, 3.6, 0.35);
@@ -992,14 +946,11 @@ function createSnowTrail(points, width = 3.2) {
       tangent.x
     ).normalize();
 
-    const variation =
-      0.85 + Math.sin(t * Math.PI * 8) * 0.08;
-
+    const variation = 0.85 + Math.sin(t * Math.PI * 8) * 0.08;
     const halfWidth = width * variation * 0.5;
 
     const leftX = point.x + perpendicular.x * halfWidth;
     const leftZ = point.z + perpendicular.z * halfWidth;
-
     const rightX = point.x - perpendicular.x * halfWidth;
     const rightZ = point.z - perpendicular.z * halfWidth;
 
@@ -1013,7 +964,6 @@ function createSnowTrail(points, width = 3.2) {
 
     if (i < segments) {
       const current = i * 2;
-
       indices.push(
         current, current + 1, current + 2,
         current + 1, current + 3, current + 2
@@ -1022,20 +972,14 @@ function createSnowTrail(points, width = 3.2) {
   }
 
   const geometry = new THREE.BufferGeometry();
-
   geometry.setAttribute(
     'position',
     new THREE.Float32BufferAttribute(vertices, 3)
   );
-
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
 
-  const trail = new THREE.Mesh(
-    geometry,
-    trailMaterial
-  );
-
+  const trail = new THREE.Mesh(geometry, trailMaterial);
   scene.add(trail);
 }
 
@@ -1043,7 +987,6 @@ for (const points of forestTrails) {
   createSnowTrail(points);
 }
 
-// Percorso principale chalet-villaggio.
 createSnowTrail([
   [0, -25],
   [-5, -34],
@@ -1081,7 +1024,6 @@ function addTrailLantern(x, z) {
     new THREE.CylinderGeometry(0.09, 0.13, 2.15, 8),
     postMaterial
   );
-
   post.position.set(x, y + 1.08, z);
   scene.add(post);
 
@@ -1089,7 +1031,6 @@ function addTrailLantern(x, z) {
     new THREE.BoxGeometry(0.55, 0.12, 0.55),
     postMaterial
   );
-
   cap.position.set(x, y + 2.25, z);
   scene.add(cap);
 
@@ -1097,7 +1038,6 @@ function addTrailLantern(x, z) {
     new THREE.BoxGeometry(0.34, 0.48, 0.34),
     glowMaterial
   );
-
   glass.position.set(x, y + 1.92, z);
   scene.add(glass);
 
@@ -1160,7 +1100,6 @@ for (const layer of snowLayers) {
   }
 
   const geometry = new THREE.BufferGeometry();
-
   geometry.setAttribute(
     'position',
     new THREE.Float32BufferAttribute(positions, 3)
@@ -1215,7 +1154,6 @@ window.addEventListener('keyup', (event) => {
 // =====================================
 
 const controls = document.createElement('div');
-
 controls.style.cssText = `
   position: fixed;
   inset: 0;
@@ -1223,11 +1161,9 @@ controls.style.cssText = `
   pointer-events: none;
   touch-action: none;
 `;
-
 document.body.appendChild(controls);
 
 const joystick = document.createElement('div');
-
 joystick.style.cssText = `
   position: absolute;
   left: 35px;
@@ -1240,11 +1176,9 @@ joystick.style.cssText = `
   pointer-events: auto;
   touch-action: none;
 `;
-
 controls.appendChild(joystick);
 
 const stick = document.createElement('div');
-
 stick.style.cssText = `
   position: absolute;
   width: 48px;
@@ -1254,7 +1188,6 @@ stick.style.cssText = `
   border-radius: 50%;
   background: rgba(255,255,255,0.65);
 `;
-
 joystick.appendChild(stick);
 
 let joystickPointer = null;
@@ -1356,7 +1289,6 @@ renderer.domElement.addEventListener('pointercancel', stopLooking);
 // =====================================
 
 const chaletButton = document.createElement('button');
-
 chaletButton.type = 'button';
 chaletButton.textContent = 'ENTRA NELLO CHALET';
 
@@ -1379,7 +1311,6 @@ chaletButton.style.cssText = `
   pointer-events: auto;
   touch-action: manipulation;
 `;
-
 document.body.appendChild(chaletButton);
 
 function resetMovementInput() {
@@ -1402,8 +1333,6 @@ function setView(yaw, pitch) {
   camera.rotation.x = pitch;
 }
 
-// Un solo listener per mouse e touch.
-// Non viene annidato dentro un altro evento.
 chaletButton.addEventListener('pointerdown', (event) => {
   event.preventDefault();
   event.stopPropagation();
@@ -1448,7 +1377,6 @@ function updateChaletInteraction() {
       camera.position.z > 4.35;
 
     canInteract = nearInteriorDoor;
-
     chaletButton.textContent = 'ESCI DALLO CHALET';
 
     doorTargetAngle = nearInteriorDoor ? -1.25 : 0;
@@ -1491,7 +1419,6 @@ function updateMovement(delta) {
   );
 
   const velocity = new THREE.Vector3();
-
   velocity.addScaledVector(direction, forward);
   velocity.addScaledVector(side, right);
 
@@ -1499,7 +1426,6 @@ function updateMovement(delta) {
     velocity.normalize();
 
     const distance = movement.speed * delta;
-
     const nextX = camera.position.x + velocity.x * distance;
     const nextZ = camera.position.z + velocity.z * distance;
 
@@ -1601,7 +1527,6 @@ animate();
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
