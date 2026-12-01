@@ -1,4 +1,3 @@
-
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
@@ -50,11 +49,11 @@ scene.add(moon);
 // =====================================
 
 const renderer = new THREE.WebGLRenderer({
-  antialias: false,
+  antialias: true,
   powerPreference: 'high-performance'
 });
 
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 game.appendChild(renderer.domElement);
@@ -214,6 +213,31 @@ const playerRadius = 0.45;
 let insideChalet = false;
 
 const exteriorEntrancePoint = new THREE.Vector3(0, 0, -28);
+let chaletRamp = null;
+
+function getExteriorWalkHeight(x, z) {
+  if (
+    chaletRamp &&
+    Math.abs(x) <= chaletRamp.halfWidth &&
+    z >= chaletRamp.outerZ &&
+    z <= chaletRamp.innerZ
+  ) {
+    const t = THREE.MathUtils.clamp(
+      (chaletRamp.outerZ - z) /
+      (chaletRamp.outerZ - chaletRamp.innerZ),
+      0,
+      1
+    );
+
+    return THREE.MathUtils.lerp(
+      chaletRamp.outerY,
+      chaletRamp.innerY,
+      t
+    );
+  }
+
+  return terrainHeight(x, z);
+}
 
 function addRectCollider(list, minX, maxX, minZ, maxZ) {
   list.push({
@@ -310,18 +334,18 @@ cabinLoader.load(
     const minZ = cabinBounds.min.z;
     const maxZ = cabinBounds.max.z;
 
-    // Punto provvisorio d'ingresso sul lato +Z.
     exteriorEntrancePoint.set(
       (minX + maxX) / 2,
       terrainHeight((minX + maxX) / 2, maxZ + 3.2) + 1.7,
       maxZ + 3.2
     );
 
-    const wallThickness = 0.8;
-    const doorwayHalfWidth = 1.5;
+    const wallThickness = 0.55;
+    const doorwayHalfWidth = 2.15;
     const doorCenterX = (minX + maxX) / 2;
+    const frontMinZ = maxZ - wallThickness;
+    const frontMaxZ = maxZ + wallThickness;
 
-    // Parete posteriore.
     addRectCollider(
       exteriorColliders,
       minX,
@@ -330,42 +354,111 @@ cabinLoader.load(
       minZ + wallThickness
     );
 
-    // Parete sinistra.
     addRectCollider(
       exteriorColliders,
-      minX,
+      minX - wallThickness,
       minX + wallThickness,
       minZ,
       maxZ
     );
 
-    // Parete destra.
     addRectCollider(
       exteriorColliders,
       maxX - wallThickness,
-      maxX,
+      maxX + wallThickness,
       minZ,
       maxZ
     );
 
-    // Parete frontale con apertura.
     addRectCollider(
       exteriorColliders,
       minX,
       doorCenterX - doorwayHalfWidth,
-      maxZ - wallThickness,
-      maxZ + wallThickness
+      frontMinZ,
+      frontMaxZ
     );
 
     addRectCollider(
       exteriorColliders,
       doorCenterX + doorwayHalfWidth,
       maxX,
-      maxZ - wallThickness,
-      maxZ + wallThickness
+      frontMinZ,
+      frontMaxZ
     );
 
-    console.log('Winter Cabin caricata correttamente!');
+    // RAMPA
+    const rampHalfWidth = 1.9;
+    const outerZ = maxZ + 4.2;
+    const innerZ = maxZ - 0.15;
+    const outerY = terrainHeight(0, outerZ) + 0.12;
+    const innerY = terrainHeight(0, innerZ) + 1.05;
+
+    chaletRamp = {
+      halfWidth: rampHalfWidth,
+      outerZ,
+      innerZ,
+      outerY,
+      innerY
+    };
+
+    const rampGeometry = new THREE.BufferGeometry();
+
+    const rampVertices = new Float32Array([
+      -rampHalfWidth, outerY, outerZ,
+       rampHalfWidth, outerY, outerZ,
+      -rampHalfWidth, innerY, innerZ,
+       rampHalfWidth, innerY, innerZ
+    ]);
+
+    rampGeometry.setAttribute(
+      'position',
+      new THREE.BufferAttribute(rampVertices, 3)
+    );
+
+    rampGeometry.setIndex([0, 1, 2, 1, 3, 2]);
+    rampGeometry.computeVertexNormals();
+
+    const ramp = new THREE.Mesh(
+      rampGeometry,
+      new THREE.MeshStandardMaterial({
+        color: 0x68472f,
+        roughness: 0.88,
+        side: THREE.DoubleSide
+      })
+    );
+
+    ramp.name = 'WalkableChaletRamp';
+    scene.add(ramp);
+
+    for (let i = 1; i <= 8; i++) {
+      const t = i / 9;
+      const z = THREE.MathUtils.lerp(outerZ, innerZ, t);
+      const y = THREE.MathUtils.lerp(outerY, innerY, t) + 0.035;
+
+      const slat = new THREE.Mesh(
+        new THREE.BoxGeometry(rampHalfWidth * 2, 0.07, 0.13),
+        new THREE.MeshStandardMaterial({
+          color: 0x49301f,
+          roughness: 0.9
+        })
+      );
+
+      slat.position.set(0, y, z);
+      slat.rotation.x = Math.atan2(
+        innerY - outerY,
+        innerZ - outerZ
+      );
+
+      scene.add(slat);
+    }
+
+    exteriorEntrancePoint.set(
+      0,
+      outerY + 1.7,
+      outerZ + 0.5
+    );
+
+    console.log('Winter Cabin caricata: collisioni e rampa configurate.');
   },
 
   undefined,
@@ -450,7 +543,7 @@ addInteriorBox(
   -7
 );
 
-// PARETI LATERALI CON APERTURE PER LE FINESTRE
+// PARETI LATERALI
 for (const x of [-9, 9]) {
   const lower = new THREE.Mesh(
     new THREE.BoxGeometry(0.3, 2.9, 14),
@@ -788,79 +881,52 @@ cabinLoader.load(
 );
 
 // =====================================
-// ALBERO DI NATALE
+// ALBERO DI NATALE 3D
 // =====================================
-
-const greenMaterial = new THREE.MeshStandardMaterial({
-  color: 0x174c36,
-  roughness: 0.9
-});
-
-const pineMaterial = new THREE.MeshStandardMaterial({
-  color: 0x0d3829,
-  roughness: 0.95
-});
 
 const treeX = -5.8;
 const treeZ = -4.25;
 
-addInteriorBox(
-  'ChristmasTreeTrunk',
-  0.45,
-  1.2,
-  0.45,
-  beamMaterial,
-  treeX,
-  0.75,
-  treeZ
+cabinLoader.load(
+  new URL(
+    '../assets/vinish-christmas/christmas-tree.glb',
+    import.meta.url
+  ).href,
+
+  (gltf) => {
+    const christmasTree = gltf.scene;
+    const bounds = new THREE.Box3().setFromObject(christmasTree);
+    const size = bounds.getSize(new THREE.Vector3());
+    const scale = 5.8 / Math.max(size.y, 0.001);
+
+    christmasTree.scale.setScalar(scale);
+    christmasTree.updateMatrixWorld(true);
+
+    const scaledBounds = new THREE.Box3().setFromObject(christmasTree);
+
+    christmasTree.position.set(
+      treeX,
+      -scaledBounds.min.y,
+      treeZ
+    );
+
+    christmasTree.traverse((object) => {
+      if (object.isMesh) {
+        object.castShadow = false;
+        object.receiveShadow = true;
+      }
+    });
+
+    interior.add(christmasTree);
+    console.log('Albero di Natale 3D caricato.');
+  },
+
+  undefined,
+
+  (error) => {
+    console.error('Errore caricamento albero:', error);
+  }
 );
-
-for (let i = 0; i < 4; i++) {
-  const tier = new THREE.Mesh(
-    new THREE.ConeGeometry(1.65 - i * 0.25, 2.1, 10),
-    i % 2 === 0 ? pineMaterial : greenMaterial
-  );
-
-  tier.position.set(treeX, 2.0 + i * 1.05, treeZ);
-  interior.add(tier);
-}
-
-const star = new THREE.Mesh(
-  new THREE.OctahedronGeometry(0.38),
-  goldMaterial
-);
-
-star.position.set(treeX, 6.4, treeZ);
-interior.add(star);
-
-const baubleMaterials = [
-  goldMaterial,
-  new THREE.MeshStandardMaterial({
-    color: 0xb52e37,
-    metalness: 0.25,
-    roughness: 0.3
-  }),
-  new THREE.MeshStandardMaterial({ color: 0xe8dfce })
-];
-
-for (let i = 0; i < 24; i++) {
-  const angle = i * 2.399;
-  const tier = i % 4;
-  const radius = 1.25 - tier * 0.22;
-
-  const bauble = new THREE.Mesh(
-    new THREE.SphereGeometry(0.13, 10, 8),
-    baubleMaterials[i % baubleMaterials.length]
-  );
-
-  bauble.position.set(
-    treeX + Math.cos(angle) * radius,
-    1.55 + tier * 1.05,
-    treeZ + Math.sin(angle) * radius
-  );
-
-  interior.add(bauble);
-}
 
 addCircleCollider(interiorColliders, treeX, treeZ, 1.05);
 
@@ -1051,50 +1117,42 @@ for (const x of [-1.05, 1.05]) {
 addRectCollider(interiorColliders, -1.45, 1.45, -0.55, 1.15);
 
 // =====================================
-// REGALI
+// REGALI 3D SOTTO L'ALBERO
 // =====================================
 
-const giftColors = [
-  0x9f2633,
-  0x1c5a43,
-  0xd3ad62,
-  0xe8dfce
-];
+cabinLoader.load(
+  new URL(
+    '../assets/vinish-christmas/gift-boxes.glb',
+    import.meta.url
+  ).href,
 
-for (let i = 0; i < 12; i++) {
-  const angle = (i / 12) * Math.PI * 2;
-  const radius = 1.65 + (i % 3) * 0.18;
+  (gltf) => {
+    const giftSet = gltf.scene;
+    const bounds = new THREE.Box3().setFromObject(giftSet);
+    const size = bounds.getSize(new THREE.Vector3());
+    const scale = 2.8 / Math.max(size.y, size.x, size.z, 0.001);
 
-  const x = treeX + Math.cos(angle) * radius;
-  const z = treeZ + Math.sin(angle) * radius;
-  const size = 0.48 + (i % 3) * 0.12;
+    giftSet.scale.setScalar(scale);
+    giftSet.updateMatrixWorld(true);
 
-  const giftMaterial = new THREE.MeshStandardMaterial({
-    color: giftColors[i % giftColors.length],
-    roughness: 0.65
-  });
+    const scaledBounds = new THREE.Box3().setFromObject(giftSet);
 
-  const gift = new THREE.Mesh(
-    new THREE.BoxGeometry(size, size * 0.78, size),
-    giftMaterial
-  );
+    giftSet.position.set(
+      treeX + 0.15,
+      0.18 - scaledBounds.min.y,
+      treeZ + 0.15
+    );
 
-  gift.position.set(
-    x,
-    0.18 + size * 0.39,
-    z
-  );
+    interior.add(giftSet);
+    console.log('Set di regali 3D caricato.');
+  },
 
-  interior.add(gift);
+  undefined,
 
-  const ribbon = new THREE.Mesh(
-    new THREE.BoxGeometry(size * 0.16, size * 0.8, size * 1.02),
-    goldMaterial
-  );
-
-  ribbon.position.copy(gift.position);
-  interior.add(ribbon);
-}
+  (error) => {
+    console.error('Errore caricamento regali:', error);
+  }
+);
 
 // =====================================
 // QUADRI E DECORAZIONI
@@ -1127,6 +1185,11 @@ addInteriorBox(
   -6.72
 );
 
+const greenMaterial = new THREE.MeshStandardMaterial({
+  color: 0x174d32,
+  roughness: 0.9
+});
+
 const wreath = new THREE.Mesh(
   new THREE.TorusGeometry(0.72, 0.13, 8, 24),
   greenMaterial
@@ -1143,20 +1206,58 @@ const wreathBow = new THREE.Mesh(
 wreathBow.position.set(0, 4.85, 6.68);
 interior.add(wreathBow);
 
+// DECORAZIONI 3D AGGIUNTIVE
+function loadInteriorProp(file, position, targetSize, rotationY = 0) {
+  cabinLoader.load(
+    new URL(
+      `../assets/vinish-christmas/${file}`,
+      import.meta.url
+    ).href,
+
+    (gltf) => {
+      const prop = gltf.scene;
+      const bounds = new THREE.Box3().setFromObject(prop);
+      const size = bounds.getSize(new THREE.Vector3());
+      const largest = Math.max(size.x, size.y, size.z, 0.001);
+
+      prop.scale.setScalar(targetSize / largest);
+      prop.updateMatrixWorld(true);
+
+      const fitted = new THREE.Box3().setFromObject(prop);
+
+      prop.position.set(
+        position[0],
+        position[1] - fitted.min.y,
+        position[2]
+      );
+
+      prop.rotation.y = rotationY;
+      interior.add(prop);
+    },
+
+    undefined,
+
+    (error) => {
+      console.warn(`Decorazione ${file} non caricata:`, error);
+    }
+  );
+}
+
+loadInteriorProp('snow-globe.glb', [2.4, 0.9, -1.0], 0.85);
+loadInteriorProp('stocking.glb', [-2.7, 4.5, -6.72], 1.15);
+loadInteriorProp('candy-canes.glb', [7.6, 0.2, -5.7], 1.4);
+
 // =====================================
 // COLLISIONI INTERNE
 // =====================================
 
-// Parete posteriore e laterali.
 addRectCollider(interiorColliders, -9, 9, -7.3, -6.7);
 addRectCollider(interiorColliders, -9.3, -8.7, -7, 7);
 addRectCollider(interiorColliders, 8.7, 9.3, -7, 7);
 
-// Parete frontale: apertura centrale per la porta.
 addRectCollider(interiorColliders, -9, -1.95, 6.7, 7.3);
 addRectCollider(interiorColliders, 1.95, 9, 6.7, 7.3);
 
-// Limiti di movimento interni.
 const interiorBounds = {
   minX: -8.25,
   maxX: 8.25,
@@ -1164,7 +1265,6 @@ const interiorBounds = {
   maxZ: 6.25
 };
 
-// Posizione della stanza sotto la mappa.
 scene.add(interior);
 interior.position.set(0, -100, 0);
 
@@ -1273,6 +1373,133 @@ cabinLoader.load(
   (error) => {
     console.error('Errore caricamento foresta:', error);
   }
+);
+
+// =====================================
+// DECORAZIONI NATALIZIE ESTERNE
+// =====================================
+
+function loadExteriorProp(
+  folder,
+  file,
+  x,
+  z,
+  targetHeight,
+  rotationY = 0
+) {
+  cabinLoader.load(
+    new URL(
+      `../assets/${folder}/${file}`,
+      import.meta.url
+    ).href,
+
+    (gltf) => {
+      const prop = gltf.scene;
+      const bounds = new THREE.Box3().setFromObject(prop);
+      const size = bounds.getSize(new THREE.Vector3());
+      const scale = targetHeight / Math.max(size.y, 0.001);
+
+      prop.scale.setScalar(scale);
+      prop.updateMatrixWorld(true);
+
+      const fitted = new THREE.Box3().setFromObject(prop);
+
+      prop.position.set(
+        x,
+        terrainHeight(x, z) - fitted.min.y,
+        z
+      );
+
+      prop.rotation.y = rotationY;
+
+      prop.traverse((object) => {
+        if (object.isMesh) {
+          object.castShadow = false;
+          object.receiveShadow = true;
+        }
+      });
+
+      scene.add(prop);
+    },
+
+    undefined,
+
+    (error) => {
+      console.warn(`Prop esterno ${file} non caricato:`, error);
+    }
+  );
+}
+
+loadExteriorProp(
+  'vinish-christmas',
+  'snowman.glb',
+  -13,
+  -38,
+  2.6,
+  0.3
+);
+
+loadExteriorProp(
+  'vinish-christmas',
+  'sleigh.glb',
+  12,
+  -36,
+  2.1,
+  -0.5
+);
+
+loadExteriorProp(
+  'vinish-christmas',
+  'reindeer.glb',
+  15,
+  -47,
+  2.5,
+  -0.8
+);
+
+loadExteriorProp(
+  'vinish-christmas',
+  'wreath.glb',
+  -10,
+  -51,
+  2.0,
+  0.5
+);
+
+loadExteriorProp(
+  'winter-holiday',
+  'nutcracker-soldier-statue.glb',
+  -7,
+  -29,
+  2.8,
+  0.2
+);
+
+loadExteriorProp(
+  'winter-holiday',
+  'wooden-winter-sled.glb',
+  8,
+  -55,
+  1.8,
+  0.8
+);
+
+loadExteriorProp(
+  'winter-holiday',
+  'low-poly-snowman-set.glb',
+  -19,
+  -48,
+  2.4,
+  0.4
+);
+
+loadExteriorProp(
+  'winter-holiday',
+  'holiday-toy-train.glb',
+  19,
+  -34,
+  1.5,
+  0.2
 );
 
 // =====================================
@@ -1584,6 +1811,8 @@ let lookPointer = null;
 let previousX = 0;
 let previousY = 0;
 
+renderer.domElement.style.touchAction = 'none';
+
 renderer.domElement.addEventListener('pointerdown', (event) => {
   if (event.clientX < window.innerWidth * 0.4) return;
 
@@ -1728,7 +1957,7 @@ function updateChaletInteraction() {
       camera.position.z - exteriorEntrancePoint.z
     );
 
-    canInteract = entranceDistance < 6;
+    canInteract = entranceDistance < 3.8;
     chaletButton.textContent = 'ENTRA NELLO CHALET';
   }
 
@@ -1773,7 +2002,6 @@ function updateMovement(delta) {
     const nextX = camera.position.x + velocity.x * distance;
     const nextZ = camera.position.z + velocity.z * distance;
 
-    // Collisioni separate sugli assi per scivolare lungo gli ostacoli.
     if (!isPositionBlocked(nextX, camera.position.z)) {
       camera.position.x = nextX;
     }
@@ -1811,7 +2039,7 @@ function updateMovement(delta) {
     );
 
     camera.position.y =
-      terrainHeight(camera.position.x, camera.position.z) + 1.7;
+      getExteriorWalkHeight(camera.position.x, camera.position.z) + 1.7;
   }
 }
 
@@ -1851,9 +2079,9 @@ function animate() {
     positions.needsUpdate = true;
   }
 
-  renderer.render(scene, camera);
   updateMovement(delta);
   updateChaletInteraction();
+  renderer.render(scene, camera);
 }
 
 animate();
