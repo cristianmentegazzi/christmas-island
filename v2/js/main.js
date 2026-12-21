@@ -1517,9 +1517,9 @@ const adventMessages = [
   'voglio affondare in un tuo abbraccio e smettere di pensare',
   '"sei bella come un gol di totti alla roma"',
   'amo ascoltare i tuoi discorsi per ore (pur sapendo che ho sempre ragione io)',
-  'Scrivi qui il tuo messaggio del 22 dicembre.',
-  'Scrivi qui il tuo messaggio del 23 dicembre.',
-  'Scrivi qui il tuo messaggio della Vigilia di Natale.'
+  'buono per massaggio o grattini',
+  'amo te, solo te, per sempre te',
+  'buona vigilia di natale amoremio, la casella di oggi nasconde una attivitàa tua scelta tra: cinema, cenetta, pranzo, film a casa, sala giochi, cucinare a casa insieme'
 ];
 
 let calendarOpen = false;
